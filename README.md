@@ -93,12 +93,13 @@
 |---|--------|------|----------|
 | 01 | 4重クレーン振れ止め | 4重クレーンの振れ止め制御，軌道 | `control_crane_quad.html` |
 | 02 | FFSC | FFSCによるクレーンの振れ止め制御 | `control_crane_ffsc.html` |
-
+| 03 | 経路追従制御 | 曲率に基づく経路追従制御の概要 | `control_path_following.html` |
 各教材への直リンク：
 
 - [4重クレーン](https://hiroshi-okajima.github.io/control-interactive-tools/control_crane_quad.html)
 - [FFSC](https://hiroshi-okajima.github.io/control-interactive-tools/control_crane_ffsc.html)
-
+- [経路追従制御](https://hiroshi-okajima.github.io/control-interactive-tools/control_path_following.html)
+- 
 ## GitHub Pages URL
 
 以下のURLでアクセスできます：
