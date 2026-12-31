@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>曲率にもとづく経路追従制御 — インタラクティブシミュレーション</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+JP:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f5f4f0;--card:#fff;--text:#1a1a2e;--text2:#5a5a7a;--text3:#9a9ab0;
+  --blue:#2563eb;--red:#dc2626;--purple:#7c3aed;--green:#059669;--orange:#ea580c;--teal:#0891b2;
+  --border:#e2e0dc;--r:10px;--r-lg:14px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.6;}
+.header{background:linear-gradient(135deg,#0b1220,#1e3a8a,#2563eb);color:#fff;padding:1.4rem 1.5rem 1.1rem;text-align:center;}
+.header h1{font-family:'Noto Serif JP',serif;font-size:clamp(1.1rem,2.8vw,1.4rem);font-weight:700;margin-bottom:0.15rem;}
+.header p{font-size:0.78rem;opacity:0.75;max-width:650px;margin:0 auto;}
+.main{max-width:1100px;margin:0 auto;padding:1rem;}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:1rem;}
+@media(max-width:850px){.layout{grid-template-columns:1fr;}}
+.left-col,.right-col{display:flex;flex-direction:column;gap:0.7rem;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);padding:0.8rem 1rem;box-shadow:0 2px 6px rgba(0,0,0,0.03);}
+.card-label{font-size:0.65rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:0.3rem;}
+.ctrl-group{margin-bottom:0.6rem;}
+.ctrl-group:last-child{margin-bottom:0;}
+.ctrl-label{font-size:0.75rem;font-weight:600;color:var(--text2);margin-bottom:0.2rem;}
+.ctrl-sublabel{font-size:0.68rem;color:var(--text3);margin-top:0.1rem;}
+.ctrl-row{display:flex;align-items:center;gap:0.5rem;}
+.ctrl-val{
+  font-family:'JetBrains Mono',monospace;font-weight:600;font-size:0.82rem;
+  padding:0.12em 0.45em;border-radius:4px;min-width:4em;text-align:center;
+}
+.ctrl-val.kp{color:var(--blue);background:#eef2ff;}
+.ctrl-val.kv{color:var(--teal);background:#f0fdfa;}
+.ctrl-val.kt{color:var(--purple);background:#f3eeff;}
+.ctrl-val.kw{color:var(--green);background:#ecfdf5;}
+.ctrl-val.init{color:var(--orange);background:#fff7ed;}
+input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:3px;background:#ddd;outline:none;cursor:pointer;}
+input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,0.2);cursor:pointer;}
+input[type="range"]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,0.2);cursor:pointer;}
+.btn-row{display:flex;gap:0.5rem;margin-top:0.5rem;flex-wrap:wrap;}
+.btn{display:inline-flex;align-items:center;gap:0.3rem;padding:0.4em 1em;border:none;border-radius:6px;font-weight:700;font-size:0.78rem;cursor:pointer;transition:opacity 0.15s;}
+.btn:hover{opacity:0.85;}
+.btn-start{background:var(--green);color:#fff;}
+.btn-reset{background:#e5e5e5;color:#444;}
+.canvas-wrap{position:relative;background:#fafaf8;border-radius:var(--r);overflow:hidden;border:1px solid var(--border);}
+canvas.cv{display:block;width:100%;}
+.chart-title{font-size:0.68rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.3rem;}
+.chart-wrap{position:relative;height:150px;}
+.state-display{font-family:'JetBrains Mono',monospace;font-size:0.78rem;display:flex;flex-wrap:wrap;gap:0.3rem 1rem;margin-top:0.4rem;}
+.state-item{display:flex;gap:0.3rem;}
+.state-lbl{color:var(--text3);}
+.state-v{font-weight:600;}
+.sys-info{font-size:0.78rem;line-height:1.7;color:var(--text2);}
+.sys-info code{font-family:'JetBrains Mono',monospace;font-size:0.76rem;background:#f0f0ed;padding:0.1em 0.3em;border-radius:3px;}
+.insight{background:linear-gradient(135deg,#fff7ed,#fffbeb);border:1px solid #fed7aa;border-radius:var(--r);padding:0.7rem 1rem;font-size:0.82rem;line-height:1.7;color:#78350f;}
+.insight strong{color:#9a3412;}
+.mat-grid{display:flex;gap:1rem;flex-wrap:wrap;align-items:center;}
+.mat-block{font-family:'JetBrains Mono',monospace;font-size:0.72rem;line-height:1.7;display:flex;align-items:center;gap:0.3rem;}
+.mat-name{font-weight:700;font-size:0.8rem;white-space:nowrap;}
+.mat-bracket{display:inline-flex;flex-direction:column;border-left:2.5px solid #666;border-right:2.5px solid #666;padding:0.2rem 0.4rem;border-radius:3px;background:#fafaf8;}
+.mat-row{white-space:pre;display:block;line-height:1.6;}
+.footer{text-align:center;padding:1rem;color:var(--text3);font-size:0.7rem;}
+input[type="range"]::-webkit-slider-thumb{background:var(--c,#888);}
+input[type="range"]::-moz-range-thumb{background:var(--c,#888);}
+.sl-kp{--c:var(--blue);}.sl-kv{--c:var(--teal);}.sl-kt{--c:var(--purple);}.sl-kw{--c:var(--green);}.sl-init{--c:var(--orange);}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:0.4rem;margin-bottom:0.6rem;}
+.mode{font-family:inherit;padding:0.5em 0.3em;border:1.5px solid var(--border);border-radius:8px;background:#fff;color:var(--text2);font-weight:700;font-size:0.8rem;line-height:1.35;cursor:pointer;}
+.mode small{display:block;font-weight:500;font-size:0.68rem;opacity:0.85;}
+.mode.on{background:var(--blue);border-color:var(--blue);color:#fff;}
+@media(max-width:480px){.mode{font-size:0.68rem;padding:0.5em 0;}.mode small{font-size:0.6rem;}}
+.paths{display:flex;gap:0.4rem;align-items:center;margin-bottom:0.5rem;font-size:0.72rem;color:var(--text2);}
+.path{font-family:inherit;padding:0.25em 0.9em;border:1.5px solid var(--border);border-radius:99px;background:#fff;color:var(--text2);font-weight:600;font-size:0.74rem;cursor:pointer;}
+.path.on{border-color:var(--teal);color:var(--teal);background:#f0fdfa;}
+.cv-label{position:absolute;left:8px;top:5px;font-size:0.66rem;color:var(--text3);font-weight:600;}
+.eqs{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1rem;}
+@media(max-width:850px){.eqs{grid-template-columns:1fr;}}
+.eq{overflow-x:auto;overflow-y:hidden;font-size:0.95rem;padding:0.25rem 0;}
+.eq .katex-display{margin:0.5rem 0;text-align:left;}
+.eq .katex-display>.katex{text-align:left;}
+@media(max-width:480px){.eq{font-size:0.78rem;}}
+.card,.left-col,.right-col{min-width:0;}
+.note{font-size:0.74rem;line-height:1.7;color:var(--text2);}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>曲率にもとづく経路追従制御</h1>
+  <p>経路を曲率 κ<sub>r</sub>(s) で与え、横ずれ z を 0 にする — 3つの車両モデル</p>
+</div>
+<div class="main">
+<div class="layout">
+
+<div class="left-col">
+  <div class="card">
+    <div class="modes">
+      <button class="mode" data-m="0">すべりなし<small>3輪車・前輪操舵</small></button>
+      <button class="mode" data-m="1">自動車<small>横すべりあり・2自由度</small></button>
+      <button class="mode" data-m="2">左右駆動の2輪<small>左右の駆動力で旋回</small></button>
+    </div>
+    <div class="paths">経路
+      <button class="path" data-p="0">小回り</button><button class="path" data-p="1">S字</button><button class="path" data-p="2">周回</button><button class="path" data-p="3">複合</button>
+    </div>
+    <div class="canvas-wrap"><canvas class="cv" id="cv-map"></canvas><div class="cv-label" id="lb-map">全体</div></div>
+    <div class="canvas-wrap" style="margin-top:0.5rem;"><canvas class="cv" id="cv-zoom"></canvas><div class="cv-label" id="lb-zoom">車両のまわり</div></div>
+    <div class="state-display" id="state"></div>
+    <div class="btn-row">
+      <button class="btn btn-start" id="btn-start">▶ 走行</button>
+      <button class="btn btn-reset" id="btn-reset">↺ 最初に戻す</button>
+      <span style="font-size:0.7rem;color:var(--text3);align-self:center;">2倍速で再生</span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ctrl-group"><div class="ctrl-label" style="color:var(--blue);">速度 v [m/s]（一定）</div>
+      <div class="ctrl-row"><input type="range" id="sl-v" class="sl-kp" min="3" max="15" step="0.5" value="5" aria-label="速度 v"><span class="ctrl-val kp" id="val-v"></span></div></div>
+    <div class="ctrl-group"><div class="ctrl-label" style="color:var(--orange);">初期の横ずれ z(0) [m]</div>
+      <div class="ctrl-row"><input type="range" id="sl-z" class="sl-init" min="-3" max="3" step="0.1" value="2" aria-label="初期の横ずれ z(0)"><span class="ctrl-val init" id="val-z"></span></div></div>
+    <div class="ctrl-group"><div class="ctrl-label" style="color:var(--purple);">収束の速さ p [1/s]（極をすべて −p に配置）</div>
+      <div class="ctrl-row"><input type="range" id="sl-p" class="sl-kt" min="0.5" max="1.5" step="0.05" value="1" aria-label="収束の速さ p"><span class="ctrl-val kt" id="val-p"></span></div></div>
+  </div>
+</div>
+
+<div class="right-col">
+  <div class="card"><div class="chart-title" style="color:var(--teal);text-transform:none;">曲率 [1/m]：経路 κ<sub>r</sub>(s) と車両 κ</div><div class="chart-wrap" style="height:165px;"><canvas id="ch-k"></canvas></div></div>
+  <div class="card"><div class="chart-title" style="color:var(--orange);text-transform:none;">横ずれ z [m]</div><div class="chart-wrap" style="height:130px;"><canvas id="ch-z"></canvas></div></div>
+  <div class="card"><div class="chart-title" style="color:var(--purple);text-transform:none;" id="ttl-a">角度</div><div class="chart-wrap" style="height:165px;"><canvas id="ch-a"></canvas></div></div>
+  <div class="card"><div class="chart-title" style="color:var(--red);text-transform:none;" id="ttl-u">入力</div><div class="chart-wrap" style="height:165px;"><canvas id="ch-u"></canvas></div></div>
+</div>
+</div>
+
+<div class="eqs">
+  <div class="card"><div class="card-label" style="color:var(--teal);">経路と追従誤差（共通）</div><div class="eq" id="eq-path"></div>
+    <div class="note">s<sub>r</sub>：車両の基準点から経路へ下ろした垂線の足の弧長。z：横ずれ（左が正）。θ：進行方向と経路の接線のなす角。θ<sub>r</sub>：接線の向き。</div></div>
+  <div class="card"><div class="card-label" style="color:var(--purple);">目標とする応答</div><div class="eq" id="eq-goal"></div><div class="note" id="nt-goal"></div></div>
+  <div class="card"><div class="card-label" style="color:var(--blue);">車両モデル</div><div class="eq" id="eq-model"></div><div class="note" id="nt-model"></div></div>
+  <div class="card"><div class="card-label" style="color:var(--red);">制御則</div><div class="eq" id="eq-ctrl"></div><div class="note" id="nt-ctrl"></div></div>
+</div>
+<div class="card" style="margin-top:1rem;"><div class="note">
+  速度 v は一定。入力の飽和・遅れ、外乱、モデル誤差はなし。式は |θ| &lt; π/2 かつ 1 − κ<sub>r</sub>z &gt; 0 の範囲で成り立つ。旋回の前後 <span id="lc"></span> m で曲率をなめらかに変化させている。<br>
+  参考文献： 岡島寛・浅井徹・川路茂保「<a href="https://www.jstage.jst.go.jp/article/sicetr1965/44/7/44_566/_article/-char/ja" target="_blank" rel="noopener" style="color:var(--blue);">経路追従問題における最適速度制御</a>」計測自動制御学会論文集, Vol.44, No.7, pp.566–574 (2008)（論文は速度も最適化。本ページは速度一定の場合）
+</div></div>
+</div>
+<div class="footer">制御工学 インタラクティブシミュレーション — 曲率にもとづく経路追従制御</div>
+
+<script>
+(function(){
+  const $=id=>document.getElementById(id), DEG=180/Math.PI;
+
+  // ======== 経路: 直線 [長さ] と 旋回 [半径 R, 角度(度, 左が正)] の組み合わせ ========
+  // lc: 旋回の前後で曲率をなめらかに変える区間 [m], v: 選んだときの速度 [m/s], gain: 駆動力の矢印の左右差を強調する倍率
+  const PATHS=[
+    {seg:[[20],[8,90],[8],[8,-180],[8],[8,90],[15]], lc:5,  v:5,  gain:4},
+    {seg:[[40],[30,90],[20],[30,-90],[50]],          lc:12, v:10, gain:10},
+    {seg:[[40],[25,180],[60],[25,180],[20]],         lc:12, v:10, gain:10},
+    {seg:[[30],[40,60],[20],[20,-120],[20],[25,60],[40]], lc:12, v:10, gain:10}
+  ];
+  const DS=0.02;                   // 経路テーブルの刻み [m]
+  function makePath({seg:def,lc:LC}){
+    // 区間ごとに κ_r(s) とその微分を与える（遷移区間は余弦で接続し、κ_r は C1 級）
+    const seg=[]; let s0=0;
+    def.forEach(d=>{
+      if(d.length===1){ seg.push({s:s0,len:d[0],k:0}); s0+=d[0]; }
+      else{ const k=Math.sign(d[1])/d[0], len=Math.abs(d[1])/DEG*d[0]+LC; seg.push({s:s0,len,k}); s0+=len; }
+    });
+    const find=s=>{ for(const g of seg) if(s<g.s+g.len) return g; return seg[seg.length-1]; };
+    const kappa=s=>{ const g=find(s), x=s-g.s, y=g.len-x;
+      if(g.k===0||x<0||y<0) return 0;
+      const e=Math.min(x,y); return e>=LC?g.k:g.k*(1-Math.cos(Math.PI*e/LC))/2; };
+    const dkappa=s=>{ const g=find(s), x=s-g.s, y=g.len-x;
+      if(g.k===0||x<0||y<0) return 0;
+      const e=Math.min(x,y); return e>=LC?0:(x<y?1:-1)*g.k*Math.PI/(2*LC)*Math.sin(Math.PI*e/LC); };
+    // θ_r, ξ_r, η_r は κ_r を積分して求める
+    const n=Math.ceil((s0+30)/DS), T=new Float64Array(n+1), X=new Float64Array(n+1), Y=new Float64Array(n+1);
+    for(let i=0;i<n;i++){
+      const s=i*DS, a=kappa(s), b=kappa(s+DS/2), c=kappa(s+DS), th1=T[i]+DS*(a+b)/4;
+      T[i+1]=T[i]+DS*(a+4*b+c)/6;
+      X[i+1]=X[i]+DS*(Math.cos(T[i])+4*Math.cos(th1)+Math.cos(T[i+1]))/6;
+      Y[i+1]=Y[i]+DS*(Math.sin(T[i])+4*Math.sin(th1)+Math.sin(T[i+1]))/6;
+    }
+    const at=s=>{ const i=Math.max(0,Math.min(n,Math.round(s/DS))), h=s-i*DS, k=kappa(i*DS);   // 最近傍点から2次展開
+      return {x:X[i]+h*Math.cos(T[i])-h*h/2*k*Math.sin(T[i]), y:Y[i]+h*Math.sin(T[i])+h*h/2*k*Math.cos(T[i]), th:T[i]+h*k}; };
+    return {len:s0,kappa,dkappa,at};
+  }
+  const PT=PATHS.map(makePath);
+
+  // ======== 車両モデル ========
+  const DT=0.01;
+  const P1={L:2.0, w:1.0};         // 3輪車: 前輪1つ・後輪2つ。L: 後輪軸から前輪まで, w: 後輪軸の中心から後輪まで（描画用）
+  const P2=(()=>{ const m=1500,I=2500,lf=1.1,lr=1.6,Kf=55000,Kr=55000;
+    return {m,I,lf,lr,Kf,Kr, a11:-2*(Kf+Kr)/m, a12:-2*(lf*Kf-lr*Kr)/m, a13:2*Kf/m,
+            a21:-2*(lf*Kf-lr*Kr)/I, a22:-2*(lf*lf*Kf+lr*lr*Kr)/I, a23:2*lf*Kf/I}; })();
+  const P3={m:200,J:20,b:0.75,c:100};   // c: 車輪速度に比例する摩擦の係数（1輪あたり）
+
+  // 追従誤差: 状態 x=[X,Y,ψ,(β,γ | ω),s_r]
+  function errs(x,m,path){
+    const s=x[x.length-1], r=path.at(s), dx=x[0]-r.x, dy=x[1]-r.y;
+    return {s, z:-dx*Math.sin(r.th)+dy*Math.cos(r.th), e:dx*Math.cos(r.th)+dy*Math.sin(r.th),
+            th:x[2]+(m===1?x[3]:0)-r.th, k:path.kappa(s), dk:path.dkappa(s)};
+  }
+  // 制御則と運動方程式
+  function plant(x,m,path,v,p){
+    const e=errs(x,m,path), c=Math.cos(e.th), sn=Math.sin(e.th), D=1-e.k*e.z;
+    const sd=v*c/D, zd=v*sn;
+    if(m<2){
+      const a0=p*p, a1=2*p;
+      const kd=e.k*c/D-(a1*zd+a0*e.z)/(v*v*c);              // 必要な曲率 κ_d
+      if(m===0){
+        const de=Math.atan(P1.L*kd);
+        return {d:[v*Math.cos(x[2]),v*Math.sin(x[2]),v*Math.tan(de)/P1.L,sd], u:[de], kap:Math.tan(de)/P1.L, e};
+      }
+      const q=P2, be=x[3], ga=x[4];
+      const de=v*v/q.a13*(kd-q.a11/(v*v)*be-q.a12/(v*v*v)*ga);
+      const bd=q.a11/v*be+(-1+q.a12/(v*v))*ga+q.a13/v*de, gd=q.a21*be+q.a22/v*ga+q.a23*de;
+      return {d:[v*Math.cos(x[2]+be),v*Math.sin(x[2]+be),ga,bd,gd,sd], u:[de], kap:(bd+ga)/v, e};
+    }
+    const a0=p*p*p, a1=3*p*p, a2=3*p, om=x[3], q=P3;
+    const thd=om-e.k*sd, zdd=v*c*thd;
+    const sdd=-v*sn*thd/D+v*c*(e.dk*sd*e.z+e.k*zd)/(D*D);
+    const wd=e.dk*sd*sd+e.k*sdd+Math.tan(e.th)*thd*thd-(a2*zdd+a1*zd+a0*e.z)/(v*c);
+    const sum=2*q.c*v, dif=q.J/q.b*wd+2*q.c*q.b*om, FR=(sum+dif)/2, FL=(sum-dif)/2;
+    const vR=v+q.b*om, vL=v-q.b*om, nR=FR-q.c*vR, nL=FL-q.c*vL;      // 車輪速度と、摩擦を引いた正味の力
+    return {d:[v*Math.cos(x[2]),v*Math.sin(x[2]),om,q.b*(nR-nL)/q.J,sd], u:[FR,FL], w:[vR,vL], kap:om/v, e};   // m v̇ = nR+nL = 0
+  }
+  function simulate(m,path,v,z0,p){
+    let x=[0,z0,0]; if(m===1) x.push(0,0); if(m===2) x.push(0); x.push(0);
+    const out=[], add=(d,h)=>x.map((a,i)=>a+h*d[i]);
+    for(let n=0;n<20000;n++){
+      const r=plant(x,m,path,v,p); out.push({t:n*DT,x,u:r.u,w:r.w,kap:r.kap,e:r.e});
+      if(r.e.s>=path.len) break;
+      const k1=r.d,k2=plant(add(k1,DT/2),m,path,v,p).d,k3=plant(add(k2,DT/2),m,path,v,p).d,k4=plant(add(k3,DT),m,path,v,p).d;
+      x=x.map((a,i)=>a+DT/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));
+      const q=errs(x,m,path); x[x.length-1]+=q.e/(1-q.k*q.z);    // 垂線の足のずれを補正
+    }
+    return out;
+  }
+
+  // ======== 数式 ========
+  const R=String.raw;
+  const EQ={
+    path:[R`\kappa_r(s)=\frac{d\theta_r}{ds}`,
+      R`\dot s_r=\frac{v\cos\theta}{1-\kappa_r(s_r)\,z}`,
+      R`\dot z=v\sin\theta,\qquad \dot\theta=v\kappa-\kappa_r(s_r)\,\dot s_r`],
+    goal:[[R`\ddot z+a_1\dot z+a_0z=0`,R`a_1=2p,\quad a_0=p^2`],
+          [R`\ddot z+a_1\dot z+a_0z=0`,R`a_1=2p,\quad a_0=p^2`],
+          [R`z^{(3)}+a_2\ddot z+a_1\dot z+a_0z=0`,R`a_2=3p,\quad a_1=3p^2,\quad a_0=p^3`]],
+    model:[
+      [R`\dot X=v\cos\psi,\qquad \dot Y=v\sin\psi`, R`\dot\psi=\frac{v}{L}\tan\delta`, R`\kappa=\frac{\dot\psi}{v}=\frac{\tan\delta}{L},\qquad \theta=\psi-\theta_r`, R`R=\frac{1}{\kappa}=\frac{L}{\tan\delta}`],
+      [R`\dot X=v\cos(\psi+\beta),\quad \dot Y=v\sin(\psi+\beta)`, R`\dot\psi=\gamma,\qquad \theta=\psi+\beta-\theta_r`,
+       R`\dot\beta=\frac{a_{11}}{v}\beta+\Bigl(-1+\frac{a_{12}}{v^2}\Bigr)\gamma+\frac{a_{13}}{v}\delta`,
+       R`\dot\gamma=a_{21}\beta+\frac{a_{22}}{v}\gamma+a_{23}\delta`,
+       R`\kappa=\frac{\dot\beta+\gamma}{v}=\frac{a_{11}}{v^2}\beta+\frac{a_{12}}{v^3}\gamma+\frac{a_{13}}{v^2}\delta`,
+       R`\small a_{11}=-\tfrac{2(K_f+K_r)}{m},\quad a_{12}=-\tfrac{2(l_fK_f-l_rK_r)}{m},\quad a_{13}=\tfrac{2K_f}{m}`,
+       R`\small a_{21}=-\tfrac{2(l_fK_f-l_rK_r)}{I},\quad a_{22}=-\tfrac{2(l_f^2K_f+l_r^2K_r)}{I},\quad a_{23}=\tfrac{2l_fK_f}{I}`],
+      [R`\dot X=v\cos\psi,\qquad \dot Y=v\sin\psi,\qquad \dot\psi=\omega`,
+       R`v_R=v+b\,\omega,\qquad v_L=v-b\,\omega`, R`m\dot v=(F_R-c\,v_R)+(F_L-c\,v_L)`, R`J\dot\omega=b\,\{(F_R-c\,v_R)-(F_L-c\,v_L)\}`, R`\kappa=\frac{\omega}{v},\qquad \theta=\psi-\theta_r`]],
+    ctrl:[
+      [R`\kappa_d=\frac{\kappa_r\cos\theta}{1-\kappa_r z}-\frac{a_1v\sin\theta+a_0z}{v^2\cos\theta}`, R`\delta=\tan^{-1}(L\,\kappa_d)`],
+      [R`\kappa_d=\frac{\kappa_r\cos\theta}{1-\kappa_r z}-\frac{a_1v\sin\theta+a_0z}{v^2\cos\theta}`,
+       R`\delta=\frac{v^2}{a_{13}}\Bigl(\kappa_d-\frac{a_{11}}{v^2}\beta-\frac{a_{12}}{v^3}\gamma\Bigr)`],
+      [R`F_R+F_L=2c\,v`, R`F_R-F_L=\frac{J}{b}\,\dot\omega_d+2c\,b\,\omega`,
+       R`\dot\omega_d=\kappa_r'\,\dot s_r^{\,2}+\kappa_r\ddot s_r+\dot\theta^2\tan\theta-\frac{a_2\ddot z+a_1\dot z+a_0z}{v\cos\theta}`,
+       R`\dot\theta=\omega-\kappa_r\dot s_r,\qquad \ddot z=v\,\dot\theta\cos\theta`,
+       R`\ddot s_r=-\frac{v\,\dot\theta\sin\theta}{1-\kappa_rz}+\frac{v\cos\theta\,(\kappa_r'\dot s_rz+\kappa_r\dot z)}{(1-\kappa_rz)^2}`]]
+  };
+  const f1=x=>x.toFixed(1).replace('-','−');
+  const NT={
+    goal:['入力 δ が z̈ に直接現れるので2次。','入力 δ が z̈ に直接現れるので2次。','駆動力は ω を介して z に効き、3階微分で初めて現れるので3次。同じ p でも収束は遅い。'],
+    model:['前輪1つ・後輪2つの3輪車。基準点は後輪軸の中心。どの車輪も横すべりしないので、旋回中心は後輪軸と前輪の軸の延長線の交点にあり、基準点から |R| の距離にある（R > 0 で左旋回）。L = 2.0 m（後輪軸から前輪まで）。',
+      `基準点は重心。β：横すべり角、γ：ヨーレート。m = 1500 kg、I = 2500 kg·m²、l<sub>f</sub> = 1.1 m、l<sub>r</sub> = 1.6 m、K<sub>f</sub> = K<sub>r</sub> = 55 kN/rad（1輪あたり）。<br>このとき a₁₁ = ${f1(P2.a11)}、a₁₂ = ${f1(P2.a12)}、a₁₃ = ${f1(P2.a13)}、a₂₁ = ${f1(P2.a21)}、a₂₂ = ${f1(P2.a22)}、a₂₃ = ${f1(P2.a23)}。タイヤ力は横すべり角に比例（線形）とする。`,
+      '基準点は車軸の中心。車輪の横すべりなし。v<sub>R</sub>, v<sub>L</sub>：左右の車輪速度。各車輪に、速度に比例した摩擦力 c v<sub>R</sub>, c v<sub>L</sub> がはたらく。b = 0.75 m（車軸の中心から車輪まで）、m = 200 kg、J = 20 kg·m²、c = 100 N·s/m（1輪あたり）。'],
+    ctrl:['第1項が経路の曲率による先回り、第2項が誤差の修正。','κ<sub>d</sub> はすべりなしモデルと同じ。横すべりの影響を打ち消して δ を決める。','和で速度を一定に保ち、差で旋回する。差の第2項は摩擦の分で、一定の旋回中も外側の駆動力が大きくなる。κ<sub>r</sub>′ = dκ<sub>r</sub>/ds。']
+  };
+  function tex(id,list){ const el=$(id); el.innerHTML='';
+    list.forEach(q=>{ const d=document.createElement('div'); if(window.katex) katex.render(q,d,{displayMode:true,throwOnError:false}); else d.textContent=q; el.appendChild(d); }); }
+
+  // ======== グラフ ========
+  const mono={family:"'JetBrains Mono'",size:9};
+  let M=0, PI_=0, run=[], n=0, running=false, animId=null, last=0, acc=0;
+  const cursor={id:'cur',afterDatasetsDraw(c){ if(!run.length) return; const x=c.scales.x.getPixelForValue(run[n].e.s), a=c.chartArea, k=c.ctx;
+    if(x<a.left||x>a.right) return; k.save();k.strokeStyle='#64748b';k.lineWidth=1.2;k.beginPath();k.moveTo(x,a.top);k.lineTo(x,a.bottom);k.stroke();k.restore(); }};
+  function mk(id,sets,y){
+    return new Chart($(id).getContext('2d'),{type:'line',plugins:[cursor],
+      data:{datasets:sets.map(d=>({label:d[0],data:[],borderColor:d[1],borderWidth:d[2],borderDash:d[3]||[],pointRadius:0,fill:false,tension:0}))},
+      options:{responsive:true,maintainAspectRatio:false,animation:false,
+        scales:{x:{type:'linear',min:0,title:{display:true,text:'経路に沿った距離 s [m]',font:{size:10,weight:'600'}},ticks:{maxTicksLimit:8,font:mono},grid:{color:'#f0f0f0'}},
+                y:{suggestedMin:y[0],suggestedMax:y[1],ticks:{font:mono,maxTicksLimit:6},grid:{color:'#f0f0f0'}}},
+        plugins:{legend:{display:sets.length>1,labels:{boxWidth:16,boxHeight:1,font:{size:10},filter:i=>!i.hidden}},tooltip:{enabled:false}}}});
+  }
+  const cK=mk('ch-k',[['車両 κ','#2563eb',2],['経路 κr(s)','#94a3b8',2,[5,4]]],[-0.05,0.05]);
+  const cZ=mk('ch-z',[['z','#ea580c',2]],[-1,1]);
+  const cA=mk('ch-a',[['θ：経路に対する進行方向','#7c3aed',2],['β：横すべり角','#059669',1.8]],[-5,5]);
+  const cU=mk('ch-u',[['u1','#dc2626',2],['u2','#2563eb',2]],[-5,5]);
+  function charts(){
+    const L=PT[PI_].len, D=run.filter((_,i)=>i%5===0), ds=f=>D.map(r=>({x:r.e.s,y:f(r)}));
+    [cK,cZ,cA,cU].forEach(c=>c.options.scales.x.max=Math.ceil(L/10)*10);
+    cK.data.datasets[0].data=ds(r=>r.kap); cK.data.datasets[1].data=ds(r=>r.e.k);
+    cZ.data.datasets[0].data=ds(r=>r.e.z);
+    cA.data.datasets[0].data=ds(r=>r.e.th*DEG); cA.data.datasets[1].data=M===1?ds(r=>r.x[3]*DEG):[]; cA.setDatasetVisibility(1,M===1);
+    $('ttl-a').textContent=M===1?'角度 [度]：θ と横すべり角 β':'経路に対する進行方向 θ [度]';
+    const two=M===2; $('ttl-u').textContent=two?'入力：左右の駆動力 [N]':'入力：操舵角 δ [度]';
+    cU.data.datasets[0].label=two?'右 F_R':'δ'; cU.data.datasets[1].label='左 F_L';
+    cU.data.datasets[0].data=ds(r=>two?r.u[0]:r.u[0]*DEG); cU.data.datasets[1].data=two?ds(r=>r.u[1]):[]; cU.setDatasetVisibility(1,two);
+    const F0=P3.c*(+$('sl-v').value); cU.options.scales.y.suggestedMin=two?0.9*F0:-5; cU.options.scales.y.suggestedMax=two?1.1*F0:5;
+    [cK,cZ,cA,cU].forEach(c=>c.update());
+  }
+
+  // ======== 描画 ========
+  const cvs={map:$('cv-map'),zoom:$('cv-zoom')}, size={};
+  let line=[], box;                       // 目標経路の折れ線と範囲
+  function setPath(){ const P=PT[PI_]; line=[]; for(let s=0;s<=P.len+4;s+=0.5) line.push(P.at(s));
+    const xs=line.map(q=>q.x), ys=line.map(q=>q.y); box=[Math.min(...xs)-6,Math.max(...xs)+6,Math.min(...ys)-7,Math.max(...ys)+7]; }
+  function resize(){
+    const dpr=window.devicePixelRatio||1, W=cvs.map.parentElement.clientWidth;
+    size.map=[W,Math.round(Math.min(W*0.62,320))]; size.zoom=[W,Math.round(Math.min(W*0.5,250))];
+    for(const k in cvs){ const c=cvs[k]; c.width=size[k][0]*dpr; c.height=size[k][1]*dpr; c.style.height=size[k][1]+'px'; c.getContext('2d').setTransform(dpr,0,0,dpr,0,0); }
+    if(run.length) draw();
+  }
+  const poly=(c,pts)=>{ c.beginPath(); pts.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1])); };
+  function arrow(c,x0,y0,x1,y1,col,w){ const a=Math.atan2(y1-y0,x1-x0); c.strokeStyle=c.fillStyle=col; c.lineWidth=w; poly(c,[[x0,y0],[x1,y1]]); c.stroke();
+    c.beginPath(); c.moveTo(x1+7*Math.cos(a),y1+7*Math.sin(a)); c.lineTo(x1+5*Math.cos(a+2),y1+5*Math.sin(a+2)); c.lineTo(x1+5*Math.cos(a-2),y1+5*Math.sin(a-2)); c.fill(); }
+  function drawMap(){
+    const c=cvs.map.getContext('2d'), [W,H]=size.map, sc=Math.min(W/(box[1]-box[0]),(H-20)/(box[3]-box[2]));
+    const ox=(W-sc*(box[1]-box[0]))/2-sc*box[0], oy=H-(H-20-sc*(box[3]-box[2]))/2+sc*box[2], P=(x,y)=>[ox+sc*x,oy-sc*y];
+    c.fillStyle='#fafaf8'; c.fillRect(0,0,W,H); c.lineJoin='round';
+    c.strokeStyle='#cbd5e1'; c.lineWidth=6; poly(c,line.map(q=>P(q.x,q.y))); c.stroke();
+    c.strokeStyle='#2563eb'; c.lineWidth=2; const tr=[]; for(let i=0;i<=n;i+=5) tr.push(P(run[i].x[0],run[i].x[1])); tr.push(P(run[n].x[0],run[n].x[1])); poly(c,tr); c.stroke();
+    const x=run[n].x, q=P(x[0],x[1]), kp=run[n].kap;
+    if(M===0&&Math.abs(kp)>0.012){ const o=P(x[0]-Math.sin(x[2])/kp,x[1]+Math.cos(x[2])/kp);      // 旋回中心
+      c.strokeStyle='#db2777'; c.lineWidth=1.2; c.setLineDash([4,3]); poly(c,[q,o]); c.stroke(); c.setLineDash([]);
+      c.lineWidth=2; poly(c,[[o[0]-4,o[1]-4],[o[0]+4,o[1]+4]]); c.stroke(); poly(c,[[o[0]-4,o[1]+4],[o[0]+4,o[1]-4]]); c.stroke(); }
+    c.save(); c.translate(q[0],q[1]); c.rotate(-x[2]); c.fillStyle='#dc2626'; poly(c,[[9,0],[-6,5.5],[-3,0],[-6,-5.5]]); c.fill(); c.restore();
+  }
+  function drawZoom(){
+    const c=cvs.zoom.getContext('2d'), [W,H]=size.zoom, sc=W/22, r=run[n], x=r.x, P=(a,b)=>[W/2+sc*(a-x[0]),H/2-sc*(b-x[1])];
+    c.fillStyle='#fafaf8'; c.fillRect(0,0,W,H);
+    const rp=PT[PI_].at(r.e.s);
+    c.strokeStyle='#cbd5e1'; c.lineWidth=5; c.beginPath();            // 目標経路（車両の近くだけ、離れた区間はつながない）
+    let pi=-9; line.forEach((q,i)=>{ if(Math.hypot(q.x-x[0],q.y-x[1])<26){ const a=P(q.x,q.y); i===pi+1?c.lineTo(a[0],a[1]):c.moveTo(a[0],a[1]); pi=i; } }); c.stroke();
+    c.strokeStyle='rgba(37,99,235,0.6)'; c.lineWidth=2; const tr=[]; for(let i=Math.max(0,n-300);i<=n;i+=3) tr.push(P(run[i].x[0],run[i].x[1])); tr.push(P(x[0],x[1])); poly(c,tr); c.stroke();
+    // 車体（基準点を原点、前方を +x とする車体座標）
+    c.save(); c.translate(W/2,H/2); c.rotate(-x[2]); c.scale(sc,sc);
+    const wheel=(a,b,d)=>{ c.save(); c.translate(a,-b); c.rotate(-d); c.fillStyle='#1e293b'; c.fillRect(-0.36,-0.13,0.72,0.26); c.restore(); };
+    c.lineWidth=0.07; c.strokeStyle='#64748b'; c.fillStyle='rgba(148,163,184,0.25)';
+    if(M===0){                                   // 丸い車体の3輪車
+      if(Math.abs(r.kap)>0.005){                 // 旋回中心の方向: 後輪軸と前輪の軸の延長線
+        const cy=-1/r.kap; c.save(); c.setLineDash([0.25,0.2]); c.lineWidth=0.06; c.strokeStyle='#db2777';
+        poly(c,[[0,0],[0,cy]]); c.stroke(); poly(c,[[P1.L,0],[0,cy]]); c.stroke();
+        c.setLineDash([]); c.lineWidth=0.1; poly(c,[[-0.25,cy-0.25],[0.25,cy+0.25]]); c.stroke(); poly(c,[[-0.25,cy+0.25],[0.25,cy-0.25]]); c.stroke(); c.restore(); }
+      c.beginPath(); c.arc(0.8,0,1.45,0,7); c.fill(); c.stroke();
+      poly(c,[[0,-P1.w],[0,P1.w]]); c.stroke(); poly(c,[[0,0],[P1.L,0]]); c.stroke();
+      wheel(0,P1.w,0); wheel(0,-P1.w,0); wheel(P1.L,0,r.u[0]);
+    }else if(M===1){ const f=P2.lf, b=-P2.lr;
+      c.beginPath(); c.rect(b-0.8,-0.9,f-b+1.6,1.8); c.fill(); c.stroke();
+      poly(c,[[b,0],[f,0]]); c.stroke(); [-0.72,0.72].forEach(y=>{ wheel(b,y,0); wheel(f,y,r.u[0]); });
+    }else{ c.beginPath(); c.rect(-0.9,-0.6,1.8,1.2); c.fill(); c.stroke(); poly(c,[[0,-P3.b],[0,P3.b]]); c.stroke(); wheel(0,P3.b,0); wheel(0,-P3.b,0); }
+    c.restore();
+    const cs=Math.cos(x[2]), si=Math.sin(x[2]), loc=(a,b)=>P(x[0]+a*cs-b*si,x[1]+a*si+b*cs);
+    if(M===2){ const F0=(r.u[0]+r.u[1])/2;      // 左右の差は幾何学的に b/R 程度と小さいので、gain 倍に強調して描く
+      [[P3.b,r.u[1],'#2563eb'],[-P3.b,r.u[0],'#dc2626']].forEach(([b,F,col])=>{ const l=Math.max(0.2,(1.2+0.0015*F0)*(1+PATHS[PI_].gain*(F-F0)/F0)), a=loc(0.4,b), e=loc(0.4+l,b); arrow(c,a[0],a[1],e[0],e[1],col,3); }); }
+    else{ const h=x[2]+(M===1?x[3]:0), a=P(x[0],x[1]), e=P(x[0]+5*Math.cos(h),x[1]+5*Math.sin(h)); arrow(c,a[0],a[1],e[0],e[1],'#7c3aed',2); }
+    if(M===0){ const a=loc(P1.L,0); c.save(); c.translate(a[0],a[1]); c.rotate(-x[2]-r.u[0]); c.fillStyle='#dc2626'; c.fillRect(-0.5*sc,-0.16*sc,sc,0.32*sc); c.restore(); }   // 前輪（操舵角 δ）を矢印の上に描く
+    const q=P(rp.x,rp.y), g=P(x[0],x[1]);
+    c.strokeStyle='#ea580c'; c.lineWidth=2.5; poly(c,[q,g]); c.stroke();
+    [[q,'#0891b2'],[g,'#ea580c']].forEach(([w,col])=>{ c.fillStyle=col; c.beginPath(); c.arc(w[0],w[1],4,0,7); c.fill(); });
+    c.font="600 11px 'JetBrains Mono',monospace"; c.textAlign='left'; c.textBaseline='bottom';
+    c.fillStyle='#0891b2'; c.fillText('●経路上の点 s_r',8,H-6); c.fillStyle='#ea580c'; c.fillText('●基準点・横ずれ z',8+W*0.32,H-6);
+    if(M<2){ c.fillStyle='#7c3aed'; c.fillText('→速度の向き',8+W*0.68,H-6); } else { c.fillStyle='#dc2626'; c.fillText('→駆動力',8+W*0.68,H-6); }
+  }
+  function show(){
+    const r=run[n], f=(v,d)=>v.toFixed(d).replace(/^-(0\.?0*)$/,'$1').replace('-','−');
+    const it=[['t',f(r.t,1),'s'],['s_r',f(r.e.s,1),'m'],['z',f(r.e.z,3),'m'],['θ',f(r.e.th*DEG,2),'°'],['κ',f(r.kap,4),'1/m']];
+    if(M===2) it.push(['F_R',f(r.u[0],0),'N'],['F_L',f(r.u[1],0),'N'],['v_R',f(r.w[0],2),'m/s'],['v_L',f(r.w[1],2),'m/s']); else it.push(['δ',f(r.u[0]*DEG,2),'°']);
+    if(M===1) it.push(['β',f(r.x[3]*DEG,2),'°']);
+    it.push(['横加速度',f(Math.pow(+$('sl-v').value,2)*r.kap,2),'m/s²']);
+    $('state').innerHTML=it.map(i=>`<span class="state-item"><span class="state-lbl">${i[0]}=</span><span class="state-v">${i[1]}</span><span class="state-lbl">${i[2]}</span></span>`).join('');
+  }
+  function draw(){ drawMap(); drawZoom(); show(); }
+  const curs=()=>[cK,cZ,cA,cU].forEach(c=>c.draw());
+
+  // ======== 操作 ========
+  function stop(){ running=false; $('btn-start').textContent='▶ 走行'; if(animId) cancelAnimationFrame(animId); animId=null; }
+  function compute(){
+    stop(); const g=k=>+$('sl-'+k).value;
+    $('val-v').textContent=g('v').toFixed(1); $('val-z').textContent=g('z').toFixed(1); $('val-p').textContent=g('p').toFixed(2);
+    run=simulate(M,PT[PI_],g('v'),g('z'),g('p')); n=0; charts(); draw();
+  }
+  function start(){ if(running){ stop(); return; } if(n>=run.length-1) n=0; running=true; $('btn-start').textContent='❚❚ 一時停止'; last=0; acc=0; animId=requestAnimationFrame(loop); }
+  let fr=0;
+  function loop(now){
+    if(!running) return; if(last) acc+=2*Math.min(0.1,(now-last)/1000); last=now;
+    const k=Math.floor(acc/DT); acc-=k*DT; n=Math.min(run.length-1,n+k); if(n>=run.length-1) stop();
+    draw(); if(++fr%3===0||!running) curs(); if(running) animId=requestAnimationFrame(loop);
+  }
+  function labels(){
+    $('lb-map').textContent='全体（灰：目標経路、青：走行軌跡'+(M===0?'、×：旋回中心）':'）');
+    $('lb-zoom').textContent='車両のまわり'+['（破線の交点：旋回中心）','','（矢印の左右差は'+PATHS[PI_].gain+'倍に強調）'][M];
+    $('lc').textContent=PATHS[PI_].lc;
+  }
+  function setM(m){ M=m; labels(); document.querySelectorAll('.mode').forEach((b,i)=>{b.classList.toggle('on',i===m);b.setAttribute('aria-pressed',i===m);});
+    tex('eq-goal',EQ.goal[m]); tex('eq-model',EQ.model[m]); tex('eq-ctrl',EQ.ctrl[m]);
+    ['goal','model','ctrl'].forEach(k=>$('nt-'+k).innerHTML=NT[k][m]); compute(); }
+  function setP(p){ PI_=p; $('sl-v').value=PATHS[p].v; labels(); document.querySelectorAll('.path').forEach((b,i)=>{b.classList.toggle('on',i===p);b.setAttribute('aria-pressed',i===p);}); setPath(); if(run.length) compute(); }
+  document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{setM(+b.dataset.m);start();}));
+  document.querySelectorAll('.path').forEach(b=>b.addEventListener('click',()=>{setP(+b.dataset.p);start();}));
+  $('btn-start').addEventListener('click',start);
+  $('btn-reset').addEventListener('click',()=>{stop();n=0;draw();curs();});
+  ['v','z','p'].forEach(k=>$('sl-'+k).addEventListener('input',compute));
+  window.addEventListener('resize',resize);
+  tex('eq-path',EQ.path); setP(0); resize(); setM(0); /*TEST*/
+})();
+</script>
+</body>
+</html>
