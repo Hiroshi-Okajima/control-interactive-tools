@@ -88,6 +88,17 @@
 - [位相進み・遅れ補償](https://hiroshi-okajima.github.io/control-interactive-tools/control_lead_lag.html)
 - [離散状態空間](https://hiroshi-okajima.github.io/control-interactive-tools/discrete_state_space.html)
 
+## 教材一覧（研究）
+| # | 教材名 | 内容 | ファイル |
+|---|--------|------|----------|
+| 01 | 4重クレーン振れ止め | 4重クレーンの振れ止め制御，軌道 | `control_crane_quad.html` |
+| 02 | FFSC | FFSCによるクレーンの振れ止め制御 | `control_crane_ffsc.html` |
+
+各教材への直リンク：
+
+- [4重クレーン](https://hiroshi-okajima.github.io/control-interactive-tools/control_crane_quad.html)
+- [FFSC](https://hiroshi-okajima.github.io/control-interactive-tools/control_crane_ffsc.html)
+
 ## GitHub Pages URL
 
 以下のURLでアクセスできます：
