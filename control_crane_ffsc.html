@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FFSCによる4重振子の振れ止め — インタラクティブ可視化</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+JP:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f5f4f0;--card:#fff;--text:#1a1a2e;--text2:#5a5a7a;--text3:#9a9ab0;
+  --blue:#2563eb;--red:#dc2626;--purple:#7c3aed;--green:#059669;--orange:#ea580c;--teal:#0891b2;
+  --border:#e2e0dc;--r:10px;--r-lg:14px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.6;}
+.header{background:linear-gradient(135deg,#1a0a00,#78350f,#ea580c);color:#fff;padding:1.4rem 1.5rem 1.1rem;text-align:center;}
+.header h1{font-family:'Noto Serif JP',serif;font-size:clamp(1.1rem,2.8vw,1.4rem);font-weight:700;margin-bottom:0.15rem;}
+.header p{font-size:0.78rem;opacity:0.75;max-width:650px;margin:0 auto;}
+.main{max-width:1100px;margin:0 auto;padding:1rem;}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:1rem;}
+@media(max-width:850px){.layout{grid-template-columns:1fr;}}
+.left-col,.right-col{display:flex;flex-direction:column;gap:0.7rem;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);padding:0.8rem 1rem;box-shadow:0 2px 6px rgba(0,0,0,0.03);}
+.card-label{font-size:0.65rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:0.3rem;}
+.ctrl-group{margin-bottom:0.6rem;}
+.ctrl-group:last-child{margin-bottom:0;}
+.ctrl-label{font-size:0.75rem;font-weight:600;color:var(--text2);margin-bottom:0.2rem;}
+.ctrl-sublabel{font-size:0.68rem;color:var(--text3);margin-top:0.1rem;}
+.ctrl-row{display:flex;align-items:center;gap:0.5rem;}
+.ctrl-val{
+  font-family:'JetBrains Mono',monospace;font-weight:600;font-size:0.82rem;
+  padding:0.12em 0.45em;border-radius:4px;min-width:4em;text-align:center;
+}
+.ctrl-val.kp{color:var(--blue);background:#eef2ff;}
+.ctrl-val.kv{color:var(--teal);background:#f0fdfa;}
+.ctrl-val.kt{color:var(--purple);background:#f3eeff;}
+.ctrl-val.kw{color:var(--green);background:#ecfdf5;}
+.ctrl-val.init{color:var(--orange);background:#fff7ed;}
+input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:3px;background:#ddd;outline:none;cursor:pointer;}
+input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,0.2);cursor:pointer;}
+input[type="range"]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,0.2);cursor:pointer;}
+.btn-row{display:flex;gap:0.5rem;margin-top:0.5rem;flex-wrap:wrap;}
+.btn{display:inline-flex;align-items:center;gap:0.3rem;padding:0.4em 1em;border:none;border-radius:6px;font-weight:700;font-size:0.78rem;cursor:pointer;transition:opacity 0.15s;}
+.btn:hover{opacity:0.85;}
+.btn-start{background:var(--green);color:#fff;}
+.btn-reset{background:#e5e5e5;color:#444;}
+.canvas-wrap{position:relative;background:#fafaf8;border-radius:var(--r);overflow:hidden;border:1px solid var(--border);}
+canvas#crane-canvas{display:block;width:100%;}
+.chart-title{font-size:0.68rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.3rem;}
+.chart-wrap{position:relative;height:150px;}
+.state-display{font-family:'JetBrains Mono',monospace;font-size:0.78rem;display:flex;flex-wrap:wrap;gap:0.3rem 1rem;margin-top:0.4rem;}
+.state-item{display:flex;gap:0.3rem;}
+.state-lbl{color:var(--text3);}
+.state-v{font-weight:600;}
+.sys-info{font-size:0.78rem;line-height:1.7;color:var(--text2);}
+.sys-info code{font-family:'JetBrains Mono',monospace;font-size:0.76rem;background:#f0f0ed;padding:0.1em 0.3em;border-radius:3px;}
+.insight{background:linear-gradient(135deg,#fff7ed,#fffbeb);border:1px solid #fed7aa;border-radius:var(--r);padding:0.7rem 1rem;font-size:0.82rem;line-height:1.7;color:#78350f;}
+.insight strong{color:#9a3412;}
+.mat-grid{display:flex;gap:1rem;flex-wrap:wrap;align-items:center;}
+.mat-block{font-family:'JetBrains Mono',monospace;font-size:0.72rem;line-height:1.7;display:flex;align-items:center;gap:0.3rem;}
+.mat-name{font-weight:700;font-size:0.8rem;white-space:nowrap;}
+.mat-bracket{display:inline-flex;flex-direction:column;border-left:2.5px solid #666;border-right:2.5px solid #666;padding:0.2rem 0.4rem;border-radius:3px;background:#fafaf8;}
+.mat-row{white-space:pre;display:block;line-height:1.6;}
+.footer{text-align:center;padding:1rem;color:var(--text3);font-size:0.7rem;}
+input[type="range"]::-webkit-slider-thumb{background:var(--c,#888);}
+input[type="range"]::-moz-range-thumb{background:var(--c,#888);}
+.sl-kp{--c:var(--blue);}.sl-kv{--c:var(--teal);}.sl-kt{--c:var(--purple);}.sl-kw{--c:var(--green);}.sl-init{--c:var(--orange);}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:0.4rem;margin-bottom:0.6rem;}
+.mode{font-family:inherit;padding:0.5em 0.3em;border:1.5px solid var(--border);border-radius:8px;background:#fff;color:var(--text2);font-weight:700;font-size:0.8rem;line-height:1.35;cursor:pointer;}
+.mode small{display:block;font-weight:500;font-size:0.68rem;opacity:0.85;}
+.mode.on{background:var(--orange);border-color:var(--orange);color:#fff;}
+@media(max-width:480px){.mode{font-size:0.68rem;padding:0.5em 0;}.mode small{font-size:0.6rem;}}
+.res{width:100%;border-collapse:collapse;font-size:0.78rem;margin-top:0.5rem;}
+.res th{font-weight:600;color:var(--text3);font-size:0.7rem;text-align:right;padding:0.15rem 0.4rem;}
+.res th:first-child,.res td:first-child{text-align:left;}
+.res td{text-align:right;padding:0.25rem 0.4rem;border-top:1px solid #eee;font-family:'JetBrains Mono',monospace;}
+.res td:first-child{font-family:inherit;}
+.res tr.on td{background:#fff7ed;font-weight:700;}
+details.q{margin-top:0.6rem;font-size:0.72rem;color:var(--text2);}
+details.q summary{cursor:pointer;}
+details.q.off{opacity:0.4;}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>FFSCによる4重振子の振れ止め</h1>
+  <p>モデルに入れるのは1次モードだけ。残りの揺れは「入力の周波数成分」を削って抑える</p>
+</div>
+<div class="main">
+<div class="layout">
+
+<div class="left-col">
+  <div class="card">
+    <div class="modes">
+      <button class="mode" data-mode="0">FSC<small>1次モードのみ</small></button>
+      <button class="mode" data-mode="1">FFSC<small>1次＋周波数整形</small></button>
+      <button class="mode" data-mode="2">FSC<small>4モードすべて</small></button>
+    </div>
+    <div class="canvas-wrap"><canvas id="crane-canvas"></canvas></div>
+    <div class="state-display">
+      <span class="state-item"><span class="state-lbl">t=</span><span class="state-v" id="disp-t"></span></span>
+      <span class="state-item"><span class="state-lbl">p=</span><span class="state-v" id="disp-p"></span></span>
+      <span class="state-item"><span class="state-lbl">θ₁=</span><span class="state-v" id="disp-th1"></span></span>
+      <span class="state-item"><span class="state-lbl">θ₄=</span><span class="state-v" id="disp-th4"></span></span>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-start" id="btn-start">▶ 開始</button>
+      <button class="btn btn-reset" id="btn-reset">↺ リセット</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ctrl-label" style="color:var(--orange);">初期位置 p(0) [m]（目標は 0、移動時間は7秒で一定）</div>
+    <div class="ctrl-row">
+      <input type="range" id="sl-p0" class="sl-init" min="5" max="20" step="1" value="10" aria-label="初期位置 p(0)">
+      <span class="ctrl-val init" id="val-p0"></span>
+    </div>
+    <details class="q" id="q-box">
+      <summary>FFSC の重み q を変える</summary>
+      <div class="ctrl-row" style="margin-top:0.4rem;">
+        <input type="range" id="sl-q" class="sl-kt" min="0" max="50" step="1" value="40" aria-label="周波数整形の重み q">
+        <span class="ctrl-val kt" id="val-q"></span>
+      </div>
+    </details>
+  </div>
+
+  <div class="card">
+    <div class="card-label" style="color:var(--orange);text-transform:none;">比較（7秒で <span id="tab-d"></span> m 移動）</div>
+    <table class="res">
+      <tr><th>方法</th><th>|u|<sub>max</sub> [m/s²]</th><th>残った揺れ [rad]</th></tr>
+      <tr><td>FSC（1次モードのみ）</td><td id="um0"></td><td id="rs0"></td></tr>
+      <tr><td>FFSC</td><td id="um1"></td><td id="rs1"></td></tr>
+      <tr><td>FSC（4モードすべて）</td><td id="um2"></td><td id="rs2"></td></tr>
+    </table>
+    <div class="ctrl-sublabel">残った揺れ：最後の5秒間の max|θᵢ|</div>
+  </div>
+
+  <div class="card">
+    <div class="chart-title" style="color:var(--orange);text-transform:none;">初期位置と残った揺れ [rad]（対数目盛）</div>
+    <div class="chart-wrap" style="height:200px;"><canvas id="chart-r"></canvas></div>
+    <div class="ctrl-sublabel">設計は線形化モデルによる。遠いほど大きく振れ、線形化の誤差が増える</div>
+  </div>
+</div>
+
+<div class="right-col">
+  <div class="card">
+    <div class="chart-title" style="color:var(--red);text-transform:none;">台車の加速度（入力） u(t) [m/s²]</div>
+    <div class="chart-wrap"><canvas id="chart-u"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="chart-title" style="color:var(--blue);text-transform:none;">入力の周波数成分 |U(ω)| [dB]（縦線：固有角周波数 ω₁〜ω₄、色の帯：整形する帯域）</div>
+    <div class="chart-wrap" style="height:210px;"><canvas id="chart-s"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="chart-title" style="color:var(--purple);text-transform:none;">各リンクの振れ角 θ₁（根元）〜 θ₄（先端） [rad]</div>
+    <div class="chart-wrap" style="height:190px;"><canvas id="chart-th"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-label" style="color:var(--text3);">設計とモデル</div>
+    <div class="sys-info">
+      最小化： J = Σₖ u[k]² + q Σₗ |U(ωₗ)|²（ωₗ = 3.2〜10 rad/s、0.1刻み）<br>
+      終端条件： 7秒後に台車が目標位置で静止し、モデルに入れたモードの揺れが 0<br>
+      入力は 0.05秒ごとの零次ホールド。FSC は q = 0 の場合。<br>
+      p̈ = u。等長（1.25 m）・等質量の質点4個、リンクは質量なし、摩擦・減衰なし、g = 9.81 m/s²。設計は線形化モデル、シミュレーションは非線形。<br>
+      <span style="color:var(--text3);">※ 考え方を示すための簡略な定式化</span><br>
+      参考文献（FFSC）： 平田光男・城所隆弘・上田伸治「<a href="https://www.jstage.jst.go.jp/article/ieejias/129/9/129_9_938/_article/-char/ja/" target="_blank" rel="noopener" style="color:var(--blue);">終端状態制御によるガルバノスキャナのナノスケールサーボ制御</a>」電気学会論文誌D, Vol.129, No.9, pp.938–944 (2009)
+    </div>
+  </div>
+</div>
+
+</div>
+</div>
+<div class="footer">制御工学 インタラクティブ教材 — FFSCによる4重振子の振れ止め</div>
+
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const canvas=$('crane-canvas'), ctx=canvas.getContext('2d');
+
+  // ---- モデル ----
+  const N=4, L=1.25, g=9.81, MU=[4,3,2,1];   // MU[i] = i番目以降の質点の質量和（m=1で正規化）
+  // 線形化モデルの固有角周波数: ω_i² = (g/L)λ_i, λ_i は4次ラゲール多項式の零点
+  const W=[0.3225476896,1.7457611012,4.5366202969,9.3950709123].map(x=>Math.sqrt(g/L*x));
+  const TF=7, TS=0.05, NU=Math.round(TF/TS);   // 移動時間, 制御周期, 入力の点数
+  const DS=Array.from({length:16},(_,i)=>5+i);             // 初期位置の候補 [m]
+  const BAND=[3.2,10], DW=0.1;                       // 周波数整形の帯域
+  const DT=0.01, T_MAX=16, T_RES=5, NT=Math.round(T_MAX/DT), SUB=Math.round(TS/DT);
+
+  function solve(A,b){             // 部分ピボット付きガウス消去
+    const n=b.length;
+    for(let k=0;k<n;k++){
+      let m=k; for(let i=k+1;i<n;i++) if(Math.abs(A[i][k])>Math.abs(A[m][k])) m=i;
+      [A[k],A[m]]=[A[m],A[k]]; [b[k],b[m]]=[b[m],b[k]];
+      for(let i=k+1;i<n;i++){ const f=A[i][k]/A[k][k]; for(let j=k;j<n;j++) A[i][j]-=f*A[k][j]; b[i]-=f*b[k]; }
+    }
+    for(let i=n-1;i>=0;i--){ for(let j=i+1;j<n;j++) b[i]-=A[i][j]*b[j]; b[i]/=A[i][i]; }
+    return b;
+  }
+
+
+  // 零次ホールド入力のフーリエ変換 U(ω)=∫u e^{-jωt}dt の係数 S(ω): U(ω)=Σ_k S_k u[k]
+  function ft(w){
+    const re=[],im=[], h=w*TS/2, a=h<1e-9?TS:TS*Math.sin(h)/h;
+    for(let k=0;k<NU;k++){ const p=w*(k*TS+TS/2); re.push(a*Math.cos(p)); im.push(-a*Math.sin(p)); }
+    return [re,im];
+  }
+  const dot=(a,b)=>{let s=0;for(let i=0;i<a.length;i++)s+=a[i]*b[i];return s;};
+  // 整形行列 R = Σ_l Re{S(ω_l)* S(ω_l)}
+  const R=(function(){
+    const M=Array.from({length:NU},()=>new Array(NU).fill(0));
+    const nb=Math.round((BAND[1]-BAND[0])/DW);
+    for(let l=0;l<=nb;l++){ const [a,b]=ft(BAND[0]+l*DW);
+      for(let i=0;i<NU;i++) for(let j=0;j<NU;j++) M[i][j]+=a[i]*a[j]+b[i]*b[j]; }
+    return M;
+  })();
+  // Q X = Cᵀ をコレスキー分解で解く
+  function cholSolve(Q,B){
+    const n=Q.length, G=Array.from({length:n},()=>new Float64Array(n));
+    for(let i=0;i<n;i++) for(let j=0;j<=i;j++){
+      let s=Q[i][j]; for(let k=0;k<j;k++) s-=G[i][k]*G[j][k];
+      G[i][j]=i===j?Math.sqrt(s):s/G[j][j];
+    }
+    return B.map(b=>{ const x=b.slice();
+      for(let i=0;i<n;i++){ for(let k=0;k<i;k++) x[i]-=G[i][k]*x[k]; x[i]/=G[i][i]; }
+      for(let i=n-1;i>=0;i--){ for(let k=i+1;k<n;k++) x[i]-=G[k][i]*x[k]; x[i]/=G[i][i]; }
+      return x; });
+  }
+  // 終端状態制御（初期位置 1 m あたりの入力）: min uᵀ(I+qR)u  s.t. C u = d
+  function design(modes,q){
+    const C=[],d=[];
+    C.push(Array(NU).fill(TS)); d.push(0);                                   // ṗ(TF)=0
+    C.push(Array.from({length:NU},(_,k)=>TS*(TF-k*TS-TS/2))); d.push(-1);    // p(TF)=0
+    modes.forEach(i=>{ const [a,b]=ft(W[i]); C.push(a,b); d.push(0,0); });   // モード i の揺れ = 0
+    const Q=R.map((r,i)=>r.map((v,j)=>q*v+(i===j?1:0)));
+    const X=cholSolve(Q,C);
+    const lam=solve(C.map(c=>X.map(x=>dot(c,x))),d);
+    return Array.from({length:NU},(_,k)=>X.reduce((s,x,i)=>s+x[k]*lam[i],0));
+  }
+
+  // ---- 非線形シミュレーション  s=[p,ṗ,θ1..θ4,θ̇1..θ̇4] ----
+  // Σ_j μ_max(i,j) L [cos(θi-θj) θ̈j + sin(θi-θj) θ̇j²] = μ_i (u cosθi - g sinθi)
+  function deriv(u,x){
+    const A=[],b=[];
+    for(let i=0;i<N;i++){
+      const r=[]; let bi=MU[i]*(u*Math.cos(x[2+i])-g*Math.sin(x[2+i]));
+      for(let j=0;j<N;j++){ const m=MU[Math.max(i,j)]*L, e=x[2+i]-x[2+j]; r.push(m*Math.cos(e)); bi-=m*Math.sin(e)*x[6+j]*x[6+j]; }
+      A.push(r); b.push(bi);
+    }
+    return [x[1],u,x[6],x[7],x[8],x[9]].concat(solve(A,b));
+  }
+  function simulate(U,p0){
+    let x=[p0,0,0,0,0,0,0,0,0,0]; const tr=[x]; let res=0;
+    for(let n=0;n<NT;n++){
+      const k=Math.floor(n/SUB), u=k<NU?U[k]:0, add=(d,h)=>x.map((v,i)=>v+h*d[i]);
+      const k1=deriv(u,x),k2=deriv(u,add(k1,DT/2)),k3=deriv(u,add(k2,DT/2)),k4=deriv(u,add(k3,DT));
+      x=x.map((v,i)=>v+DT/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i])); tr.push(x);
+      if((n+1)*DT>=T_MAX-T_RES-1e-9) for(let i=2;i<6;i++) res=Math.max(res,Math.abs(x[i]));
+    }
+    return {tr,res};
+  }
+
+  // ---- 3つの方法 ----
+  const WS=Array.from({length:601},(_,i)=>i*0.02).concat(W).sort((a,b)=>a-b);   // 固有角周波数ちょうどの点も含める
+  const FT=WS.map(ft);
+  // 線形設計なので入力は初期位置 p0 に比例する。揺れは非線形シミュレーションで求める
+  function make(modes,q){ const U1=design(modes,q); return {U1,curve:DS.map(d=>simulate(U1.map(v=>v*d),d).res)}; }
+  function setD(m,p0){
+    m.U=m.U1.map(v=>v*p0); const r=simulate(m.U,p0); m.tr=r.tr; m.res=r.res; m.um=Math.max(...m.U.map(Math.abs));
+    m.spec=FT.map(([a,b],i)=>({x:WS[i],y:20*Math.log10(Math.max(1e-6,Math.hypot(dot(a,m.U),dot(b,m.U))))}));
+    m.pts=m.U.map((v,k)=>({x:k*TS,y:v})); m.pts.push({x:TF,y:0},{x:T_MAX,y:0});
+  }
+  let P0=+$('sl-p0').value;
+  const qOf=()=>{ const v=+$('sl-q').value; return v===0?0:Math.pow(10,v/10-1); };
+  const M=[make([0],0),make([0],qOf()),make([0,1,2,3],0)];
+  M.forEach(m=>setD(m,P0));
+
+  // ---- グラフ ----
+  const mono={family:"'JetBrains Mono'",size:9};
+  function makeChart(id,x,y,sets,legend,plugins){
+    return new Chart($(id).getContext('2d'),{type:'line',plugins:plugins||[],
+      data:{datasets:sets.map(d=>({label:d[0],data:[],borderColor:d[1],borderWidth:d[2],stepped:d[3]||false,pointRadius:0,fill:false,tension:0}))},
+      options:{responsive:true,maintainAspectRatio:false,animation:false,
+        scales:{x:{type:'linear',min:x[0],max:x[1],title:{display:true,text:x[2],font:{size:10,weight:'600'}},ticks:{stepSize:2,font:mono},grid:{color:'#f0f0f0'}},
+                y:{[y[2]?'min':'suggestedMin']:y[0],[y[2]?'max':'suggestedMax']:y[1],ticks:{font:mono},grid:{color:'#f0f0f0'}}},
+        plugins:{legend:{display:legend,labels:{boxWidth:14,boxHeight:2,font:{size:10},filter:it=>!it.hidden}},tooltip:{enabled:false}}}});
+  }
+  const bandPlugin={id:'band',beforeDatasetsDraw(c){
+    const a=c.chartArea, X=c.scales.x, k=c.ctx; k.save();
+    if(mode===1){ k.fillStyle='rgba(124,58,237,0.10)'; k.fillRect(X.getPixelForValue(BAND[0]),a.top,X.getPixelForValue(BAND[1])-X.getPixelForValue(BAND[0]),a.bottom-a.top); }
+    k.setLineDash([4,3]); k.strokeStyle='#ea580c'; k.fillStyle='#c2410c'; k.font="10px 'JetBrains Mono',monospace"; k.textAlign='left'; k.textBaseline='top';
+    W.forEach((w,i)=>{ const x=X.getPixelForValue(w); k.beginPath();k.moveTo(x,a.top);k.lineTo(x,a.bottom);k.stroke(); k.fillText('ω'+'₁₂₃₄'[i],x+3,a.top+2); });
+    k.restore();
+  }};
+  let mode=1, s=M[1].tr[0], n=0, running=false, animId=null, last=0, acc=0, frame=0;
+  const chU=makeChart('chart-u',[0,T_MAX,'t [s]'],[-3,3],[['選択中','#dc2626',2,'before'],['FSC（1次モードのみ）','#b8b5ae',1.3,'before']],true);
+  chU.data.datasets.forEach(d=>d.stepped=true);
+  const chS=makeChart('chart-s',[0,12,'ω [rad/s]'],[-60,20,true],[['選択中','#2563eb',2],['FSC（1次モードのみ）','#b8b5ae',1.3]],true,[bandPlugin]);
+  const chT=makeChart('chart-th',[0,T_MAX,'t [s]'],[-0.7,0.7],[['θ₁','#7c3aed',2.2],['θ₂','#0891b2',1.3],['θ₃','#059669',1.3],['θ₄','#ea580c',1.3]],true);
+  const RC=['#8a867c','#ea580c','#0891b2'];
+  const chR=new Chart($('chart-r').getContext('2d'),{type:'line',
+    plugins:[{id:'cur',beforeDatasetsDraw(c){ const a=c.chartArea,x=c.scales.x.getPixelForValue(P0),k=c.ctx; k.save(); k.strokeStyle='#fdba74'; k.lineWidth=2; k.beginPath();k.moveTo(x,a.top);k.lineTo(x,a.bottom);k.stroke();k.restore(); }}],
+    data:{datasets:['FSC（1次モードのみ）','FFSC','FSC（4モードすべて）'].map((l,i)=>({label:l,data:[],borderColor:RC[i],backgroundColor:RC[i],fill:false,tension:0}))},
+    options:{responsive:true,maintainAspectRatio:false,animation:false,
+      scales:{x:{type:'linear',min:5,max:20,title:{display:true,text:'p(0) [m]',font:{size:10,weight:'600'}},ticks:{stepSize:5,font:mono},grid:{color:'#f0f0f0'}},
+              y:{type:'logarithmic',min:1e-4,max:1,ticks:{font:mono,callback:v=>[1e-4,1e-3,1e-2,1e-1,1].some(p=>Math.abs(v/p-1)<1e-6)?String(+v.toPrecision(1)):''},grid:{color:c=>[1e-4,1e-3,1e-2,1e-1,1].some(p=>Math.abs(c.tick.value/p-1)<1e-6)?'#e4e4e0':'transparent'}}},
+      plugins:{legend:{display:true,labels:{boxWidth:14,boxHeight:2,font:{size:10}}},tooltip:{enabled:false}}}});
+  function planCharts(){
+    M.forEach((m,i)=>{ const d=chR.data.datasets[i]; d.data=DS.map((x,k)=>({x,y:m.curve[k]})); d.borderWidth=i===mode?3:1.5; d.pointRadius=DS.map(x=>x===P0?4:0); });
+    chR.update();
+    chU.data.datasets[0].data=M[mode].pts; chU.data.datasets[1].data=M[0].pts;
+    chS.data.datasets[0].data=M[mode].spec; chS.data.datasets[1].data=M[0].spec;
+    chU.setDatasetVisibility(1,mode!==0); chS.setDatasetVisibility(1,mode!==0);
+    chU.update(); chS.update();
+  }
+  function angleChart(){
+    const tr=M[mode].tr;
+    for(let i=0;i<4;i++){ const d=[]; for(let k=0;k<=n;k+=4) d.push({x:k*DT,y:tr[k][2+i]}); chT.data.datasets[i].data=d; }
+    chT.update();
+  }
+  const uAt=t=>{ const k=Math.floor(t/TS+1e-6); return k<NU?M[mode].U[k]:0; };
+
+  // ---- 描画 ----
+  const VMIN=-3, RAIL=50; let VMAX=13;   // 表示範囲は初期位置に応じて3段階
+  let CW=0, CH=0;
+  function resizeCanvas(){
+    const dpr=window.devicePixelRatio||1;
+    CW=canvas.parentElement.clientWidth; CH=Math.round(RAIL+N*L*CW/16+24);
+    canvas.width=CW*dpr; canvas.height=CH*dpr; canvas.style.height=CH+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    if(s) draw();
+  }
+  function draw(){
+    const sc=CW/(VMAX-VMIN), ox=-VMIN*sc, X=v=>ox+v*sc;
+    ctx.fillStyle='#fafaf8'; ctx.fillRect(0,0,CW,CH);
+    ctx.strokeStyle='#aaa'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(0,RAIL); ctx.lineTo(CW,RAIL); ctx.stroke();
+    ctx.strokeStyle='#ccc'; ctx.lineWidth=1; ctx.fillStyle='#999';
+    ctx.font="9px 'JetBrains Mono',monospace"; ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+    for(let m=VMIN+1;m<VMAX;m++){
+      ctx.beginPath(); ctx.moveTo(X(m),RAIL-4); ctx.lineTo(X(m),RAIL+4); ctx.stroke();
+      if(m%2===0) ctx.fillText(m,X(m),RAIL+16);
+    }
+    ctx.strokeStyle='#93c5fd'; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(ox,RAIL-26); ctx.lineTo(ox,CH-4); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#3b82f6'; ctx.font="10px 'Noto Sans JP',sans-serif"; ctx.fillText('目標位置',ox,RAIL-32);
+
+    const cx=X(s[0]), cw=Math.min(50,sc*1.5), ch=cw*0.48;
+    ctx.fillStyle='#334155'; ctx.fillRect(cx-cw/2,RAIL-ch,cw,ch);
+    ctx.fillStyle='#64748b';
+    [-1,1].forEach(q=>{ctx.beginPath();ctx.arc(cx+q*cw*0.32,RAIL+2,cw*0.13,0,2*Math.PI);ctx.fill();});
+
+    const pts=[[cx,RAIL]];
+    for(let i=0;i<N;i++){ const q=pts[i], a=s[2+i]; pts.push([q[0]-L*sc*Math.sin(a),q[1]+L*sc*Math.cos(a)]); }
+    ctx.strokeStyle='#78716c'; ctx.lineWidth=2.5; ctx.beginPath();
+    pts.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])); ctx.stroke();
+    const r=Math.max(4.5,Math.min(9,sc*0.22));
+    pts.slice(1).forEach(q=>{ctx.fillStyle='#ea580c';ctx.strokeStyle='#c2410c';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(q[0],q[1],r,0,2*Math.PI);ctx.fill();ctx.stroke();});
+
+    const u=uAt(n*DT);
+    if(Math.abs(u)>0.03&&(running||n>0)){
+      const d=Math.sign(u), x1=cx+d*(cw/2+3), x2=x1+d*Math.min(Math.abs(u)*16,60), y=RAIL-ch/2;
+      ctx.strokeStyle=ctx.fillStyle='#dc2626'; ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.moveTo(x1,y);ctx.lineTo(x2,y);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x2,y-4);ctx.lineTo(x2+d*7,y);ctx.lineTo(x2,y+4);ctx.fill();
+    }
+  }
+
+  // ---- 表示・操作 ----
+  const fx=(v,d)=>v.toFixed(d).replace(/^-(0\.0*)$/,'$1');
+  function show(){
+    $('disp-t').textContent=fx(n*DT,2); $('disp-p').textContent=fx(s[0],2);
+    $('disp-th1').textContent=fx(s[2],3); $('disp-th4').textContent=fx(s[5],3);
+  }
+  function table(){
+    $('val-p0').textContent=$('tab-d').textContent=P0; VMAX=P0<=10?13:P0<=15?18:23;
+    M.forEach((m,i)=>{ $('um'+i).textContent=m.um.toFixed(2); $('rs'+i).textContent=m.res.toFixed(4); $('um'+i).parentNode.classList.toggle('on',i===mode); });
+    const q=qOf(); $('val-q').textContent=q===0?'0':q<10?q.toFixed(2):q.toFixed(0);
+  }
+  function stop(){ running=false; $('btn-start').disabled=false; if(animId) cancelAnimationFrame(animId); animId=null; }
+  function reset(){ stop(); n=0; s=M[mode].tr[0]; show(); angleChart(); draw(); }
+  function start(){
+    if(running) return; if(n>=NT) reset();
+    running=true; $('btn-start').disabled=true; last=0; acc=0; animId=requestAnimationFrame(loop);
+  }
+  function loop(now){
+    if(!running) return;
+    if(last) acc+=Math.min(0.1,(now-last)/1000);   // 実時間で再生
+    last=now;
+    const k=Math.floor(acc/DT); acc-=k*DT; n=Math.min(NT,n+k); s=M[mode].tr[n];
+    if(n>=NT) stop();
+    show(); draw(); if(++frame%6===0||!running) angleChart();
+    if(running) animId=requestAnimationFrame(loop);
+  }
+  function setMode(m){
+    mode=m;
+    document.querySelectorAll('.mode').forEach((b,i)=>{b.classList.toggle('on',i===m);b.setAttribute('aria-pressed',i===m);});
+    $('q-box').classList.toggle('off',m!==1); $('sl-q').disabled=(m!==1);
+    planCharts(); table(); reset();
+  }
+  document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{setMode(+b.dataset.mode);start();}));
+  $('btn-start').addEventListener('click',start);
+  $('btn-reset').addEventListener('click',reset);
+  $('sl-p0').addEventListener('input',()=>{ P0=+$('sl-p0').value; M.forEach(m=>setD(m,P0)); planCharts(); table(); reset(); });
+  $('sl-q').addEventListener('input',()=>{ M[1]=make([0],qOf()); setD(M[1],P0); planCharts(); table(); reset(); });
+  window.addEventListener('resize',resizeCanvas);
+  resizeCanvas(); setMode(0);
+})();
+</script>
+</body>
+</html>

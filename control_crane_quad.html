@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4重振子の振れ止め制御 — インタラクティブ可視化</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+JP:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#f5f4f0;--card:#fff;--text:#1a1a2e;--text2:#5a5a7a;--text3:#9a9ab0;
+  --blue:#2563eb;--red:#dc2626;--purple:#7c3aed;--green:#059669;--orange:#ea580c;--teal:#0891b2;
+  --border:#e2e0dc;--r:10px;--r-lg:14px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--text);font-size:14px;line-height:1.6;}
+.header{background:linear-gradient(135deg,#1a0a00,#78350f,#ea580c);color:#fff;padding:1.4rem 1.5rem 1.1rem;text-align:center;}
+.header h1{font-family:'Noto Serif JP',serif;font-size:clamp(1.1rem,2.8vw,1.4rem);font-weight:700;margin-bottom:0.15rem;}
+.header p{font-size:0.78rem;opacity:0.75;max-width:650px;margin:0 auto;}
+.main{max-width:1100px;margin:0 auto;padding:1rem;}
+.layout{display:grid;grid-template-columns:1fr 1fr;gap:1rem;}
+@media(max-width:850px){.layout{grid-template-columns:1fr;}}
+.left-col,.right-col{display:flex;flex-direction:column;gap:0.7rem;}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r-lg);padding:0.8rem 1rem;box-shadow:0 2px 6px rgba(0,0,0,0.03);}
+.card-label{font-size:0.65rem;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:0.3rem;}
+.ctrl-group{margin-bottom:0.6rem;}
+.ctrl-group:last-child{margin-bottom:0;}
+.ctrl-label{font-size:0.75rem;font-weight:600;color:var(--text2);margin-bottom:0.2rem;}
+.ctrl-sublabel{font-size:0.68rem;color:var(--text3);margin-top:0.1rem;}
+.ctrl-row{display:flex;align-items:center;gap:0.5rem;}
+.ctrl-val{
+  font-family:'JetBrains Mono',monospace;font-weight:600;font-size:0.82rem;
+  padding:0.12em 0.45em;border-radius:4px;min-width:4em;text-align:center;
+}
+.ctrl-val.kp{color:var(--blue);background:#eef2ff;}
+.ctrl-val.kv{color:var(--teal);background:#f0fdfa;}
+.ctrl-val.kt{color:var(--purple);background:#f3eeff;}
+.ctrl-val.kw{color:var(--green);background:#ecfdf5;}
+.ctrl-val.init{color:var(--orange);background:#fff7ed;}
+input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;height:5px;border-radius:3px;background:#ddd;outline:none;cursor:pointer;}
+input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,0.2);cursor:pointer;}
+input[type="range"]::-moz-range-thumb{width:17px;height:17px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,0.2);cursor:pointer;}
+.btn-row{display:flex;gap:0.5rem;margin-top:0.5rem;flex-wrap:wrap;}
+.btn{display:inline-flex;align-items:center;gap:0.3rem;padding:0.4em 1em;border:none;border-radius:6px;font-weight:700;font-size:0.78rem;cursor:pointer;transition:opacity 0.15s;}
+.btn:hover{opacity:0.85;}
+.btn-start{background:var(--green);color:#fff;}
+.btn-reset{background:#e5e5e5;color:#444;}
+.canvas-wrap{position:relative;background:#fafaf8;border-radius:var(--r);overflow:hidden;border:1px solid var(--border);}
+canvas#crane-canvas{display:block;width:100%;}
+.chart-title{font-size:0.68rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.3rem;}
+.chart-wrap{position:relative;height:150px;}
+.state-display{font-family:'JetBrains Mono',monospace;font-size:0.78rem;display:flex;flex-wrap:wrap;gap:0.3rem 1rem;margin-top:0.4rem;}
+.state-item{display:flex;gap:0.3rem;}
+.state-lbl{color:var(--text3);}
+.state-v{font-weight:600;}
+.sys-info{font-size:0.78rem;line-height:1.7;color:var(--text2);}
+.sys-info code{font-family:'JetBrains Mono',monospace;font-size:0.76rem;background:#f0f0ed;padding:0.1em 0.3em;border-radius:3px;}
+.insight{background:linear-gradient(135deg,#fff7ed,#fffbeb);border:1px solid #fed7aa;border-radius:var(--r);padding:0.7rem 1rem;font-size:0.82rem;line-height:1.7;color:#78350f;}
+.insight strong{color:#9a3412;}
+.mat-grid{display:flex;gap:1rem;flex-wrap:wrap;align-items:center;}
+.mat-block{font-family:'JetBrains Mono',monospace;font-size:0.72rem;line-height:1.7;display:flex;align-items:center;gap:0.3rem;}
+.mat-name{font-weight:700;font-size:0.8rem;white-space:nowrap;}
+.mat-bracket{display:inline-flex;flex-direction:column;border-left:2.5px solid #666;border-right:2.5px solid #666;padding:0.2rem 0.4rem;border-radius:3px;background:#fafaf8;}
+.mat-row{white-space:pre;display:block;line-height:1.6;}
+.footer{text-align:center;padding:1rem;color:var(--text3);font-size:0.7rem;}
+input[type="range"]::-webkit-slider-thumb{background:var(--c,#888);}
+input[type="range"]::-moz-range-thumb{background:var(--c,#888);}
+.sl-kp{--c:var(--blue);}.sl-kv{--c:var(--teal);}.sl-kt{--c:var(--purple);}.sl-kw{--c:var(--green);}.sl-init{--c:var(--orange);}
+.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:0.4rem;margin-bottom:0.6rem;}
+.mode{font-family:inherit;padding:0.5em 0.3em;border:1.5px solid var(--border);border-radius:8px;background:#fff;color:var(--text2);font-weight:700;font-size:0.8rem;line-height:1.35;cursor:pointer;}
+.mode small{display:block;font-weight:500;font-size:0.68rem;opacity:0.85;}
+.mode.on{background:var(--orange);border-color:var(--orange);color:#fff;}
+#gain-card.off{opacity:0.4;}
+@media(max-width:480px){.mode{font-size:0.68rem;padding:0.5em 0;}.mode small{font-size:0.6rem;}}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>4重振子の振れ止め制御</h1>
+  <p>台車で4重振子を運ぶ — 止まったあとの揺れを、3つの方法で比べよう</p>
+</div>
+<div class="main">
+<div class="layout">
+
+<div class="left-col">
+  <div class="card">
+    <div class="modes">
+      <button class="mode on" data-mode="0">制御なし<small>台形の加減速</small></button>
+      <button class="mode" data-mode="1">フィードフォワード<small>加減速の形を設計</small></button>
+      <button class="mode" data-mode="2">フィードバック<small>根元の角度と台車</small></button>
+    </div>
+    <div class="canvas-wrap"><canvas id="crane-canvas"></canvas></div>
+    <div class="state-display">
+      <span class="state-item"><span class="state-lbl">p=</span><span class="state-v" id="disp-p"></span></span><span class="state-item"><span class="state-lbl">θ₁=</span><span class="state-v" id="disp-th"></span></span><span class="state-item"><span class="state-lbl">ṗ=</span><span class="state-v" id="disp-v"></span></span><span class="state-item"><span class="state-lbl">θ̇₁=</span><span class="state-v" id="disp-w"></span></span><span class="state-item"><span class="state-lbl">u=</span><span class="state-v" id="disp-u"></span></span><span class="state-item"><span class="state-lbl">t=</span><span class="state-v" id="disp-t"></span></span>
+    </div>
+    <div style="margin-top:0.4rem;padding-top:0.4rem;border-top:1px solid #eee;display:flex;flex-wrap:wrap;gap:0.3rem 1.2rem;font-size:0.8rem;">
+      <span class="state-item"><span class="state-lbl">|θ|<sub>max</sub>=</span><span class="state-v" id="disp-thmax" style="color:var(--red);"></span><span style="font-size:0.7rem;color:var(--text3);"> rad</span></span>
+      <span class="state-item"><span class="state-lbl">残った揺れ（最後の5秒）=</span><span class="state-v" id="disp-res" style="color:var(--blue);"></span></span>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-start" id="btn-start">▶ 開始</button>
+      <button class="btn btn-reset" id="btn-reset">↺ リセット</button>
+    </div>
+  </div>
+
+  <div class="card off" id="gain-card">
+    <div class="card-label" style="color:var(--purple);text-transform:none;">フィードバックゲイン u = −(Kp p + Kθ θ₁ + Kv ṗ + Kω θ̇₁)</div>
+    <div class="ctrl-group">
+      <div class="ctrl-label" style="color:var(--blue);">Kp（位置ゲイン）</div>
+      <div class="ctrl-row">
+        <input type="range" id="sl-kp" class="sl-kp" min="0" max="1" step="0.01" value="0.21" aria-label="Kp（位置ゲイン）">
+        <span class="ctrl-val kp" id="val-kp"></span>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label" style="color:var(--purple);">Kθ（根元の角度ゲイン）</div>
+      <div class="ctrl-row">
+        <input type="range" id="sl-kt" class="sl-kt" min="0" max="10" step="0.1" value="1.7" aria-label="Kθ（根元の角度ゲイン）">
+        <span class="ctrl-val kt" id="val-kt"></span>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label" style="color:var(--teal);">Kv（速度ゲイン）</div>
+      <div class="ctrl-row">
+        <input type="range" id="sl-kv" class="sl-kv" min="0" max="3" step="0.05" value="0.8" aria-label="Kv（速度ゲイン）">
+        <span class="ctrl-val kv" id="val-kv"></span>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label" style="color:var(--green);">Kω（根元の角速度ゲイン）</div>
+      <div class="ctrl-row">
+        <input type="range" id="sl-kw" class="sl-kw" min="0" max="20" step="0.1" value="7.2" aria-label="Kω（根元の角速度ゲイン）">
+        <span class="ctrl-val kw" id="val-kw"></span>
+      </div>
+    </div>
+    <button class="btn btn-reset" id="btn-gain">ゲインを調整済みの値に戻す</button>
+  </div>
+
+  <div class="card">
+    <div class="card-label" style="color:var(--orange);">初期条件</div>
+    <div class="ctrl-group">
+      <div class="ctrl-label" style="color:var(--text2);">台車初期位置 p(0) [m]</div>
+      <div class="ctrl-row">
+        <input type="range" id="sl-p0" class="sl-init" min="-2" max="12" step="0.5" value="10" aria-label="台車初期位置 p(0) [m]">
+        <span class="ctrl-val init" id="val-p0"></span>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <div class="ctrl-label" style="color:var(--text2);">振れ角初期値 θ₁(0)=…=θ₄(0) [rad]</div>
+      <div class="ctrl-row">
+        <input type="range" id="sl-th0" class="sl-init" min="-0.3" max="0.3" step="0.01" value="0" aria-label="振れ角初期値 θ₁(0)=…=θ₄(0) [rad]">
+        <span class="ctrl-val init" id="val-th0"></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="right-col">
+  <div class="card">
+    <div class="chart-title" style="color:var(--red);text-transform:none;">台車の加速度（入力） u(t) [m/s²]</div>
+    <div class="chart-wrap"><canvas id="chart-u"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="chart-title" style="color:var(--blue);text-transform:none;">台車位置 p(t) [m]</div>
+    <div class="chart-wrap"><canvas id="chart-p"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="chart-title" style="color:var(--purple);text-transform:none;">各リンクの振れ角 θ₁（根元）〜 θ₄（先端） [rad]</div>
+    <div class="chart-wrap" style="height:190px;"><canvas id="chart-th"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-label" style="color:var(--text3);">モデル</div>
+    <div class="sys-info">
+      p̈ = u。等長（1.25 m）・等質量の質点4個、リンクは質量なし、<strong>摩擦・減衰なし</strong>、g = 9.81 m/s²。<br>
+      シミュレーションは非線形。フィードフォワードは線形化モデルの固有角周波数 1.59, 3.70, 5.97, 8.59 rad/s を励起しないように設計。
+    </div>
+  </div>
+</div>
+
+</div>
+</div>
+<div class="footer">制御工学 インタラクティブ教材 — 4重振子の振れ止め制御</div>
+
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const canvas=$('crane-canvas'), ctx=canvas.getContext('2d');
+  const sl={}; ['kp','kt','kv','kw','p0','th0'].forEach(k=>sl[k]=$('sl-'+k));
+  const DIG={kp:2,kt:1,kv:2,kw:1,p0:1,th0:2};
+  const val=k=>parseFloat(sl[k].value);
+
+  // ---- モデル ----
+  const N=4, L=1.25, g=9.81;
+  const MU=[4,3,2,1];              // MU[i] = i番目以降の質点の質量和（m=1で正規化。運動はmによらない）
+  const DT=0.005, T_MAX=16, T_RES=5;
+  // 線形化モデルの固有角周波数: ω_i² = (g/L)λ_i, λ_i は4次ラゲール多項式の零点
+  const W=[0.3225476896,1.7457611012,4.5366202969,9.3950709123].map(x=>Math.sqrt(g/L*x));
+
+  function solve(A,b){             // 部分ピボット付きガウス消去
+    const n=b.length;
+    for(let k=0;k<n;k++){
+      let m=k; for(let i=k+1;i<n;i++) if(Math.abs(A[i][k])>Math.abs(A[m][k])) m=i;
+      [A[k],A[m]]=[A[m],A[k]]; [b[k],b[m]]=[b[m],b[k]];
+      for(let i=k+1;i<n;i++){ const f=A[i][k]/A[k][k]; for(let j=k;j<n;j++) A[i][j]-=f*A[k][j]; b[i]-=f*b[k]; }
+    }
+    for(let i=n-1;i>=0;i--){ for(let j=i+1;j<n;j++) b[i]-=A[i][j]*b[j]; b[i]/=A[i][i]; }
+    return b;
+  }
+
+  // ---- 加減速プロファイル（移動時間 TF は共通） ----
+  const TF=7, TA_TRAP=1.0, TA_FF=3.2;
+  // 加速区間の加速度 a(τ), τ∈[-h,h]: ∫a'² を最小化。
+  // 制約: ∫a=1, ∫a cos(ω_i τ)=0 (i=1..4), a(±h)=0（sin側は偶関数なので自動的に0）
+  const ffCoef=(function(){
+    const h=TA_FF/2, k=[0].concat(W);
+    const ic=q=>Math.abs(q)<1e-9?2*h:2*Math.sin(q*h)/q;
+    const t2=q=>q===0?2*h*h*h/3:2*(h*h*Math.sin(q*h)/q+2*h*Math.cos(q*h)/(q*q)-2*Math.sin(q*h)/(q*q*q));
+    const A=k.map(q=>[ic(q),t2(q)].concat(W.map(w=>0.5*(ic(q-w)+ic(q+w)))));
+    A.push([1,h*h].concat(W.map(w=>Math.cos(w*h))));
+    return solve(A,[1,0,0,0,0,0]);
+  })();
+  function pulseFF(t){
+    if(t<0||t>TA_FF) return 0;
+    const x=t-TA_FF/2, c=ffCoef;
+    return c[0]+c[1]*x*x+W.reduce((s,w,i)=>s+c[2+i]*Math.cos(w*x),0);
+  }
+  const pulseTrap=t=>(t>=0&&t<TA_TRAP)?1/TA_TRAP:0;
+
+  // ---- 状態 s = [p, ṗ, θ1..θ4, θ̇1..θ̇4] ----
+  let s, n, D, mode=0, running=false, animId=null, last=0, acc=0;
+  let hist, maxTh, resTh;
+
+  function input(t,x){
+    if(mode===2) return -(val('kp')*x[0]+val('kt')*x[2]+val('kv')*x[1]+val('kw')*x[6]);
+    const f=mode===1?pulseFF:pulseTrap, Ta=mode===1?TA_FF:TA_TRAP;
+    return -D/(TF-Ta)*(f(t)-f(t-(TF-Ta)));
+  }
+  // Σ_j μ_max(i,j) L [cos(θi-θj) θ̈j + sin(θi-θj) θ̇j²] = μ_i (u cosθi - g sinθi)
+  function deriv(t,x){
+    const u=input(t,x), A=[], b=[];
+    for(let i=0;i<N;i++){
+      const r=[]; let bi=MU[i]*(u*Math.cos(x[2+i])-g*Math.sin(x[2+i]));
+      for(let j=0;j<N;j++){
+        const m=MU[Math.max(i,j)]*L, d=x[2+i]-x[2+j];
+        r.push(m*Math.cos(d)); bi-=m*Math.sin(d)*x[6+j]*x[6+j];
+      }
+      A.push(r); b.push(bi);
+    }
+    return [x[1],u,x[6],x[7],x[8],x[9]].concat(solve(A,b));
+  }
+  function step(){
+    const t=n*DT, e=1e-9, add=(k,h)=>s.map((v,i)=>v+h*k[i]);
+    const k1=deriv(t+e,s), k2=deriv(t+DT/2,add(k1,DT/2)), k3=deriv(t+DT/2,add(k2,DT/2)), k4=deriv(t+DT-e,add(k3,DT));
+    s=s.map((v,i)=>v+DT/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));
+    n++; record();
+  }
+  function record(){
+    const t=n*DT, a=Math.max(...s.slice(2,6).map(Math.abs));
+    maxTh=Math.max(maxTh,a);
+    if(t>=T_MAX-T_RES) resTh=Math.max(resTh,a);
+    if(n%8===0) hist.push([t,input(t+1e-9,s),s[0],s[2],s[3],s[4],s[5]]);
+  }
+
+  // ---- グラフ ----
+  function makeChart(id,yr,sets,legend){
+    return new Chart($(id).getContext('2d'),{type:'line',
+      data:{datasets:sets.map(d=>({label:d[0],data:[],borderColor:d[1],borderWidth:d[2],pointRadius:0,fill:false,tension:0}))},
+      options:{responsive:true,maintainAspectRatio:false,animation:false,
+        scales:{x:{type:'linear',min:0,max:T_MAX,title:{display:true,text:'t [s]',font:{size:10,weight:'600'}},ticks:{stepSize:2,font:{family:"'JetBrains Mono'",size:9}},grid:{color:'#f0f0f0'}},
+                y:{suggestedMin:yr[0],suggestedMax:yr[1],ticks:{font:{family:"'JetBrains Mono'",size:9}},grid:{color:'#f0f0f0'}}},
+        plugins:{legend:{display:legend,labels:{boxWidth:14,boxHeight:2,font:{size:10}}},tooltip:{enabled:false}}}});
+  }
+  const chU=makeChart('chart-u',[-3,3],[['u','#dc2626',2]],false);
+  const chP=makeChart('chart-p',[-2,12],[['p','#2563eb',2]],false);
+  const chT=makeChart('chart-th',[-1,1],[['θ₁','#7c3aed',2.2],['θ₂','#0891b2',1.3],['θ₃','#059669',1.3],['θ₄','#ea580c',1.3]],true);
+  function updateCharts(){
+    const col=c=>hist.map(r=>({x:r[0],y:r[c]}));
+    chU.data.datasets[0].data=col(1); chP.data.datasets[0].data=col(2);
+    for(let i=0;i<4;i++) chT.data.datasets[i].data=col(3+i);
+    chU.update(); chP.update(); chT.update();
+  }
+
+  // ---- 描画 ----
+  const VMIN=-3, VMAX=13, RAIL=50;
+  let CW=0, CH=0;
+  function resizeCanvas(){
+    const dpr=window.devicePixelRatio||1;
+    CW=canvas.parentElement.clientWidth; CH=Math.round(RAIL+N*L*CW/(VMAX-VMIN)+24);
+    canvas.width=CW*dpr; canvas.height=CH*dpr; canvas.style.height=CH+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    if(s) draw();
+  }
+  function draw(){
+    const sc=CW/(VMAX-VMIN), ox=-VMIN*sc, X=v=>ox+v*sc;
+    ctx.fillStyle='#fafaf8'; ctx.fillRect(0,0,CW,CH);
+    ctx.strokeStyle='#aaa'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.moveTo(0,RAIL); ctx.lineTo(CW,RAIL); ctx.stroke();
+    ctx.strokeStyle='#ccc'; ctx.lineWidth=1; ctx.fillStyle='#999';
+    ctx.font="9px 'JetBrains Mono',monospace"; ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+    for(let m=VMIN+1;m<VMAX;m++){
+      ctx.beginPath(); ctx.moveTo(X(m),RAIL-4); ctx.lineTo(X(m),RAIL+4); ctx.stroke();
+      if(m%2===0) ctx.fillText(m,X(m),RAIL+16);
+    }
+    ctx.strokeStyle='#93c5fd'; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(ox,RAIL-26); ctx.lineTo(ox,CH-4); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#3b82f6'; ctx.font="10px 'Noto Sans JP',sans-serif"; ctx.fillText('目標位置',ox,RAIL-32);
+
+    const cx=X(s[0]), cw=Math.min(50,sc*1.5), ch=cw*0.48;
+    ctx.fillStyle='#334155'; ctx.fillRect(cx-cw/2,RAIL-ch,cw,ch);
+    ctx.fillStyle='#64748b';
+    [-1,1].forEach(q=>{ctx.beginPath();ctx.arc(cx+q*cw*0.32,RAIL+2,cw*0.13,0,2*Math.PI);ctx.fill();});
+
+    const pts=[[cx,RAIL]];
+    for(let i=0;i<N;i++){ const q=pts[i], a=s[2+i]; pts.push([q[0]-L*sc*Math.sin(a),q[1]+L*sc*Math.cos(a)]); }
+    ctx.strokeStyle='#78716c'; ctx.lineWidth=2.5; ctx.beginPath();
+    pts.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])); ctx.stroke();
+    const r=Math.max(4.5,Math.min(9,sc*0.22));
+    pts.slice(1).forEach(q=>{ctx.fillStyle='#ea580c';ctx.strokeStyle='#c2410c';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.arc(q[0],q[1],r,0,2*Math.PI);ctx.fill();ctx.stroke();});
+
+    const u=n*DT<T_MAX?input(n*DT+1e-9,s):0;
+    if(Math.abs(u)>0.03&&(running||n>0)){
+      const d=Math.sign(u), x1=cx+d*(cw/2+3), x2=x1+d*Math.min(Math.abs(u)*16,60), y=RAIL-ch/2;
+      ctx.strokeStyle=ctx.fillStyle='#dc2626'; ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.moveTo(x1,y);ctx.lineTo(x2,y);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x2,y-4);ctx.lineTo(x2+d*7,y);ctx.lineTo(x2,y+4);ctx.fill();
+    }
+  }
+
+  // ---- 表示・操作 ----
+  function labels(){ for(const k in sl) $('val-'+k).textContent=val(k).toFixed(DIG[k]); }
+  function show(){
+    const t=n*DT, f=(id,v,d)=>$('disp-'+id).textContent=v.toFixed(d).replace(/^-(0\.0*)$/,'$1');
+    f('p',s[0],2); f('th',s[2],3); f('v',s[1],2); f('w',s[6],3); f('u',n>0||running?input(t+1e-9,s):0,2); f('t',t,2); f('thmax',maxTh,3);
+    $('disp-res').textContent=t>=T_MAX-1e-6?resTh.toFixed(3)+' rad':'—';
+  }
+  function reset(){
+    stop();
+    D=val('p0'); const a=val('th0');
+    s=[D,0,a,a,a,a,0,0,0,0]; n=0; hist=[]; maxTh=0; resTh=0; record();
+    labels(); show(); updateCharts(); draw();
+  }
+  function stop(){ running=false; $('btn-start').disabled=false; if(animId) cancelAnimationFrame(animId); animId=null; }
+  function start(){
+    if(running) return;
+    if(n*DT>=T_MAX-1e-6||Math.abs(s[0])>50) reset();
+    running=true; $('btn-start').disabled=true; last=0; acc=0; animId=requestAnimationFrame(loop);
+  }
+  let frame=0;
+  function loop(now){
+    if(!running) return;
+    if(last) acc+=Math.min(0.1,(now-last)/1000);   // 実時間で再生
+    last=now;
+    while(acc>=DT&&n*DT<T_MAX-1e-6){
+      step(); acc-=DT;
+      if(!s.every(Number.isFinite)||Math.abs(s[0])>50){ if(!s.every(Number.isFinite)) reset(); stop(); break; }
+    }
+    if(n*DT>=T_MAX-1e-6) stop();
+    show(); draw();
+    if(++frame%6===0||!running) updateCharts();
+    if(running) animId=requestAnimationFrame(loop);
+  }
+  function setMode(m){
+    mode=m;
+    document.querySelectorAll('.mode').forEach((b,i)=>{b.classList.toggle('on',i===m);b.setAttribute('aria-pressed',i===m);});
+    $('gain-card').classList.toggle('off',m!==2);
+    ['kp','kt','kv','kw'].forEach(k=>sl[k].disabled=(m!==2)); $('btn-gain').disabled=(m!==2);
+    reset();
+  }
+  document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>{setMode(+b.dataset.mode);start();}));
+  $('btn-start').addEventListener('click',start);
+  $('btn-reset').addEventListener('click',reset);
+  $('btn-gain').addEventListener('click',()=>{['kp','kt','kv','kw'].forEach(k=>sl[k].value=sl[k].defaultValue);labels();});
+  ['kp','kt','kv','kw'].forEach(k=>sl[k].addEventListener('input',labels));
+  ['p0','th0'].forEach(k=>sl[k].addEventListener('input',()=>{ if(running) labels(); else reset(); }));
+  window.addEventListener('resize',resizeCanvas);
+  resizeCanvas(); setMode(0);
+})();
+</script>
+</body>
+</html>
